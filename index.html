@@ -630,6 +630,101 @@ window.SATV_PUBLISHED = "2026-12-21";</script>
   window.SATV_GRADING = { grade, points, total, letters, gradeSpr, validEntry, preview, parseExact };
 })();
 </script>
+<script>// Question picking and the answer-letter rule, shared by the page (app.js) and the teacher's Apps Script
+// (build_web.py wraps this file into key.gs as SATV_L), so a code with Hide answers on and "Same questions for
+// everyone" can be arranged by the Sheet, which holds the key, exactly as the page picks its questions
+// (PLAN-nightly 0b quiz-code part, 2026-12-21). Moved here unchanged from app.js: the same seed still gives the
+// same set and the same letters, so attempts saved before keep resuming and reviewing as they were.
+(function () {
+  function seeded(str) {   // small deterministic PRNG (mulberry32) from a string
+    let h = 1779033703;
+    for (const ch of str) h = Math.imul(h ^ ch.charCodeAt(0), 3432918353), h = h << 13 | h >>> 19;
+    return () => {
+      h = h + 0x6D2B79F5 | 0;
+      let t = Math.imul(h ^ h >>> 15, 1 | h);
+      t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t;
+      return ((t ^ t >>> 14) >>> 0) / 4294967296;
+    };
+  }
+  // Pick n questions across lessons: lessons take turns (so every lesson is represented), and each
+  // lesson gives its questions in order of the level's difficulty preference (rank: difficulty -> 0 first choice).
+  function pickQuestions(parts, rank, n, seed) {
+    const rnd = seeded(seed);
+    const queues = parts.map(p => p.questions.map(q => ({ q, k: (rank[q.difficulty] ?? 1) + rnd() }))
+      .sort((a, b) => a.k - b.k).map(x => x.q));
+    const chosen = new Set();
+    let i = Math.floor(rnd() * parts.length);
+    while (chosen.size < n && queues.some(qu => qu.length)) {
+      const qu = queues[i % parts.length];
+      if (qu.length) chosen.add(qu.shift());
+      i++;
+    }
+    return parts.flatMap(p => p.questions.filter(q => chosen.has(q)));   // lesson order, then bank order (then ordered by difficulty)
+  }
+  // The answer-letter rule (CLAUDE.md firm rule, user 2026-12-20; build_banks.letter_problems is the same rule):
+  // over a set's multiple-choice questions, each of A-D is the answer within one of an equal share (n/4), no
+  // letter three times in a row, no A-B-C-D style run (either way, wrapping), no block of 2-4 letters repeated
+  // back to back.
+  const LETTER_RUNS = ["ABCD", "BCDA", "CDAB", "DABC", "DCBA", "CBAD", "BADC", "ADCB"];
+  function lettersOk(L, n, slack = 0) {   // L: the letters so far (each step checks its last letter), n: the set's count
+    const k = L.length, c = L[k - 1];
+    if (k >= 3 && L[k - 2] === c && L[k - 3] === c) return false;
+    if (k >= 4 && (LETTER_RUNS.includes(L.slice(k - 4)) || L.slice(k - 4, k - 2) === L.slice(k - 2))) return false;
+    if (k >= 6 && L.slice(k - 6, k - 3) === L.slice(k - 3)) return false;
+    if (k >= 8 && L.slice(k - 8, k - 4) === L.slice(k - 4)) return false;
+    if (n < 4) return true;
+    const max = Math.floor(n / 4 + 1) + slack, min = Math.max(0, Math.ceil(n / 4 - 1) - slack);
+    const count = x => [...L].filter(y => y === x).length;
+    if (count(c) > max) return false;
+    return [..."ABCD"].reduce((need, x) => need + Math.max(0, min - count(x)), 0) <= n - k;   // the rest can still fill every letter
+  }
+  // New choice orders that keep the rule. questions: { type, answer (bank letter), ordered, choices (4) } in set order.
+  // Number choices ("ordered") may only be flipped, the rest go in any order. Returns { slack, orders } with
+  // orders[i] = the bank positions in shown order (order[newPos] = old position) for each multiple-choice question
+  // (in the set's order of multiple-choice questions), or false when the set can't be arranged (no answers known,
+  // or no arrangement found).
+  function letterOrders(questions, seed) {
+    const rnd = seeded("letters-" + seed);
+    const mcq = questions.filter(q => q.type === "mcq" && q.answer && q.choices?.length === 4);
+    if (!mcq.length || mcq.length !== questions.filter(q => q.type === "mcq").length) return false;
+    const at = q => "ABCD".indexOf(q.answer);
+    const options = mcq.map(q => {
+      if (q.ordered) return rnd() < 0.5 ? [at(q), 3 - at(q)] : [3 - at(q), at(q)];
+      const o = [0, 1, 2, 3];
+      for (let i = 3; i > 0; i--) { const j = Math.floor(rnd() * (i + 1)); [o[i], o[j]] = [o[j], o[i]]; }
+      return o;
+    });
+    // Depth-first search for letters that keep the rule. Some sets can't meet the exact share (number choices
+    // can only be flipped, so a set heavy in them may lack A or D options; very long sets run out of room):
+    // then the share widens one step at a time (slack), never the run and repeat rules.
+    let pick = [], tries = 0, slack = 0;
+    const go = i => {
+      if (i === mcq.length) return true;
+      for (const pos of [...new Set(options[i])]) {
+        if (++tries > 20000) return false;
+        pick[i] = pos;
+        if (lettersOk(pick.slice(0, i + 1).map(p => "ABCD"[p]).join(""), mcq.length, slack) && go(i + 1)) return true;
+      }
+      return false;
+    };
+    while (!go(0)) {
+      pick = []; tries = 0;
+      if (++slack > Math.max(3, mcq.length)) { console.warn("Amateur Exam: this set's answer letters could not be balanced; the banks' order is kept."); return false; }
+    }
+    const orders = mcq.map((q, i) => {
+      const from = at(q), to = pick[i];
+      if (q.ordered) return to === from ? [0, 1, 2, 3] : [3, 2, 1, 0];
+      const rest = [0, 1, 2, 3].filter(k => k !== from);
+      for (let k = rest.length - 1; k > 0; k--) { const j = Math.floor(rnd() * (k + 1)); [rest[k], rest[j]] = [rest[j], rest[k]]; }
+      const order = [];
+      for (let pos = 0; pos < 4; pos++) order.push(pos === to ? from : rest.shift());
+      return order;
+    });
+    return { slack, orders, mcq };
+  }
+  window.SATV_LETTERS = { seeded, pickQuestions, LETTER_RUNS, lettersOk, letterOrders };
+})();
+</script>
 <script>// Math reference sheet: the standard formulas the SAT provides, in Amateur Exam's own layout.
 window.SATV_REFERENCE = `
 <div class="ref">
@@ -6609,6 +6704,7 @@ window.SATV_CLUES = {"algebra1-unit2": {"unit": {"key": "algebra1-unit2", "title
   store.attempts = store.attempts || [];
   store.browserId = store.browserId || Date.now().toString(36) + Math.random().toString(36).slice(2, 10);
   store.codeKeys = store.codeKeys || {};
+  store.codeOrders = store.codeOrders || {};
   store.codeExams = store.codeExams || {};   // fixed unit exams sent by the code lookup, kept so a resumed exam rebuilds
   const save = () => { try { localStorage.setItem(KEY, JSON.stringify(store)); } catch (e) { /* storage unavailable */ } };
   // Check-in (classroom edition, codes with a Roster): the teacher's signed-in deployment sends the student back here
@@ -6774,31 +6870,9 @@ window.SATV_CLUES = {"algebra1-unit2": {"unit": {"key": "algebra1-unit2", "title
   // so attempts saved before 2026-12-21 still review with the letters the student saw.
   const mixId = (codes, p) => MIX + BANKS.map(b => b.code).filter(c => codes.includes(c)).join(",")
     + (p && !isDefault(p) ? `|d=${p.level}|n=${p.count}|s=${Date.now().toString(36)}` : "") + "|a=1";
-  function seeded(str) {   // small deterministic PRNG (mulberry32) from a string
-    let h = 1779033703;
-    for (const ch of str) h = Math.imul(h ^ ch.charCodeAt(0), 3432918353), h = h << 13 | h >>> 19;
-    return () => {
-      h = h + 0x6D2B79F5 | 0;
-      let t = Math.imul(h ^ h >>> 15, 1 | h);
-      t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t;
-      return ((t ^ t >>> 14) >>> 0) / 4294967296;
-    };
-  }
-  // Pick n questions across lessons: lessons take turns (so every lesson is represented), and each
-  // lesson gives its questions in order of the level's difficulty preference.
-  function pickQuestions(parts, level, n, seed) {
-    const rnd = seeded(seed), rank = RANK[level - 1];
-    const queues = parts.map(p => p.questions.map(q => ({ q, k: (rank[q.difficulty] ?? 1) + rnd() }))
-      .sort((a, b) => a.k - b.k).map(x => x.q));
-    const chosen = new Set();
-    let i = Math.floor(rnd() * parts.length);
-    while (chosen.size < n && queues.some(qu => qu.length)) {
-      const qu = queues[i % parts.length];
-      if (qu.length) chosen.add(qu.shift());
-      i++;
-    }
-    return parts.flatMap(p => p.questions.filter(q => chosen.has(q)));   // lesson order, then bank order (buildMix then orders by difficulty)
-  }
+  // Question picking and the letter rule live in letters.js (shared with the Sheet's key.gs, unchanged from here).
+  const LT = window.SATV_LETTERS;
+  const pickQuestions = (parts, level, n, seed) => LT.pickQuestions(parts, RANK[level - 1], n, seed);
   // ------------------------------------------------------------ answer letters
   // The answer-letter rule (CLAUDE.md firm rule, user 2026-12-20; build_banks.letter_problems is the same rule):
   // over a set's multiple-choice questions, each of A-D is the answer within one of an equal share (n/4), no
@@ -6806,68 +6880,36 @@ window.SATV_CLUES = {"algebra1-unit2": {"unit": {"key": "algebra1-unit2", "title
   // back to back. A mix is put together here, so the page re-arranges its choices: number choices ("ordered") may only
   // be flipped (smallest to largest or largest to smallest, as built), the rest go in any order.
   // Only questions whose answer the page holds can be placed; a code with Hide answers on has none (HANDOFF).
-  const LETTER_RUNS = ["ABCD", "BCDA", "CDAB", "DABC", "DCBA", "CBAD", "BADC", "ADCB"];
-  function lettersOk(L, n, slack = 0) {   // L: the letters so far (each step checks its last letter), n: the set's count
-    const k = L.length, c = L[k - 1];
-    if (k >= 3 && L[k - 2] === c && L[k - 3] === c) return false;
-    if (k >= 4 && (LETTER_RUNS.includes(L.slice(k - 4)) || L.slice(k - 4, k - 2) === L.slice(k - 2))) return false;
-    if (k >= 6 && L.slice(k - 6, k - 3) === L.slice(k - 3)) return false;
-    if (k >= 8 && L.slice(k - 8, k - 4) === L.slice(k - 4)) return false;
-    if (n < 4) return true;
-    const max = Math.floor(n / 4 + 1) + slack, min = Math.max(0, Math.ceil(n / 4 - 1) - slack);
-    const count = x => [...L].filter(y => y === x).length;
-    if (count(c) > max) return false;
-    return [..."ABCD"].reduce((need, x) => need + Math.max(0, min - count(x)), 0) <= n - k;   // the rest can still fill every letter
+  const lettersOk = LT.lettersOk;
+  // Put one question's choices in a new order (order[newPos] = bank position); q.bankLetter maps shown -> bank letters.
+  function applyOrder(q, order) {
+    const L = "ABCD", bank = {};
+    order.forEach((old, pos) => { bank[L[pos]] = L[old]; });
+    const old = { choices: q.choices, choicesEs: q.choicesEs, whyWrong: q.whyWrong || {} };
+    q.choices = order.map((o, pos) => ({ ...old.choices[o], label: L[pos] }));
+    if (old.choicesEs) q.choicesEs = order.map(o => old.choicesEs[o]);
+    q.whyWrong = Object.fromEntries(Object.entries(bank).filter(([, b]) => old.whyWrong[b] !== undefined).map(([d, b]) => [d, old.whyWrong[b]]));
+    if (q.answer) { q.bankAnswer = q.answer; q.answer = L[order.indexOf(L.indexOf(q.answer))]; }
+    q.bankLetter = bank;   // letter shown -> letter in the bank (the Sheet's key.gs grades bank letters)
   }
   function balanceLetters(questions, seed) {
-    const rnd = seeded("letters-" + seed);
-    const mcq = questions.filter(q => q.type === "mcq" && q.answer && q.choices?.length === 4);
-    if (!mcq.length || mcq.length !== questions.filter(q => q.type === "mcq").length) return false;
-    const at = q => "ABCD".indexOf(q.answer);
-    const options = mcq.map(q => {
-      if (q.ordered) return rnd() < 0.5 ? [at(q), 3 - at(q)] : [3 - at(q), at(q)];
-      const o = [0, 1, 2, 3];
-      for (let i = 3; i > 0; i--) { const j = Math.floor(rnd() * (i + 1)); [o[i], o[j]] = [o[j], o[i]]; }
-      return o;
-    });
-    // Depth-first search for letters that keep the rule. Some sets can't meet the exact share (number choices
-    // can only be flipped, so a set heavy in them may lack A or D options; very long sets run out of room):
-    // then the share widens one step at a time (slack), never the run and repeat rules.
-    let pick = [], tries = 0, slack = 0;
-    const go = i => {
-      if (i === mcq.length) return true;
-      for (const pos of [...new Set(options[i])]) {
-        if (++tries > 20000) return false;
-        pick[i] = pos;
-        if (lettersOk(pick.slice(0, i + 1).map(p => "ABCD"[p]).join(""), mcq.length, slack) && go(i + 1)) return true;
-      }
-      return false;
-    };
-    while (!go(0)) {
-      pick = []; tries = 0;
-      if (++slack > Math.max(3, mcq.length)) { console.warn("Amateur Exam: this set's answer letters could not be balanced; the banks' order is kept."); return false; }
+    const r = LT.letterOrders(questions, seed);
+    if (!r) return false;
+    r.mcq.forEach((q, i) => applyOrder(q, r.orders[i]));
+    return { slack: r.slack };
+  }
+  // A code with Hide answers on and the same questions for everyone: the Sheet (which holds the key) works out the
+  // order of each question's choices and the lookup sends it (order: { id: "2013" }, bank positions in shown order).
+  // The page keeps it per code (store.codeOrders) so resume and review rebuild the same letters.
+  function applySheetOrder(questions, orders) {
+    if (!orders) return false;
+    let n = 0;
+    for (const q of questions) {
+      const o = orders[q.id];
+      if (q.type !== "mcq" || q.choices?.length !== 4 || !/^[0-3]{4}$/.test(o || "") || new Set(o).size !== 4) continue;
+      applyOrder(q, [...o].map(Number)); n++;
     }
-    mcq.forEach((q, i) => {
-      const from = at(q), to = pick[i];
-      let order;   // order[newPos] = old position
-      if (q.ordered) order = to === from ? [0, 1, 2, 3] : [3, 2, 1, 0];
-      else {
-        const rest = [0, 1, 2, 3].filter(k => k !== from);
-        for (let k = rest.length - 1; k > 0; k--) { const j = Math.floor(rnd() * (k + 1)); [rest[k], rest[j]] = [rest[j], rest[k]]; }
-        order = [];
-        for (let pos = 0; pos < 4; pos++) order.push(pos === to ? from : rest.shift());
-      }
-      const L = "ABCD", bank = {};
-      order.forEach((old, pos) => { bank[L[pos]] = L[old]; });
-      const old = { choices: q.choices, choicesEs: q.choicesEs, whyWrong: q.whyWrong || {} };
-      q.choices = order.map((o, pos) => ({ ...old.choices[o], label: L[pos] }));
-      if (old.choicesEs) q.choicesEs = order.map(o => old.choicesEs[o]);
-      q.whyWrong = Object.fromEntries(Object.entries(bank).filter(([, b]) => old.whyWrong[b] !== undefined).map(([d, b]) => [d, old.whyWrong[b]]));
-      q.bankAnswer = q.answer;
-      q.answer = L[to];
-      q.bankLetter = bank;   // letter shown -> letter in the bank (the Sheet's key.gs grades bank letters)
-    });
-    return { slack };
+    return n ? { slack: 0, sheet: true } : false;
   }
   // The response and key as the bank has them, for the Sheet: a balanced set's letters go back to the bank's.
   const bankResponse = (q, r) => q.bankLetter && r ? q.bankLetter[r] || r : r;
@@ -6892,7 +6934,8 @@ window.SATV_CLUES = {"algebra1-unit2": {"unit": {"key": "algebra1-unit2", "title
       .map((q, i) => ({ q, i })).sort((a, b) => ((STEP[a.q.difficulty] ?? 1) - (STEP[b.q.difficulty] ?? 1)) || a.i - b.i).map(x => x.q);
     let n = 0;
     const questions = picked.map(q => ({ ...q, number: ++n, origNumber: q.number }));
-    const balanced = !exam && o.a === "1" && balanceLetters(questions, id);
+    const sheetOrder = !exam && o.o === "1" && o.k ? store.codeOrders[decodeURIComponent(o.k)] : null;
+    const balanced = !exam && (sheetOrder ? applySheetOrder(questions, sheetOrder) : o.a === "1" && balanceLetters(questions, id));
     const courses = [...new Set(parts.map(p => p.course))];
     const whole = courses.length === 1 && BANKS.filter(b => b.course === courses[0]).length === parts.length && parts.length > 1;
     const nums = parts.map(p => p.lessonShort.replace(/^Lesson\s*/i, ""));
@@ -7214,7 +7257,7 @@ window.SATV_CLUES = {"algebra1-unit2": {"unit": {"key": "algebra1-unit2", "title
       + (help === 1 || help === 2 ? `|p=${help}` : "")
       + `|r=${cfg.review}|k=${enc(cfg.code)}|t=${enc(cfg.title || "")}`
       + (cfg.hide ? "|h=1" : "") + (cfg.track ? "|l=1" : "") + (cfg.block ? "|b=1" : "")
-      + (examTypeOf(cfg) ? `|x=${enc(examTypeOf(cfg))}` : "") + "|a=1";
+      + (examTypeOf(cfg) ? `|x=${enc(examTypeOf(cfg))}` : "") + (cfg.order ? "|o=1" : "") + "|a=1";
   }
   // Exam type heading of a looked-up code (Codes column "Exam type"): SAT simulation, Unit exam, ... or a teacher's
   // own text. Blank (older codes and Sheets without the column) shows only "Amateur Exam".
@@ -7265,6 +7308,8 @@ window.SATV_CLUES = {"algebra1-unit2": {"unit": {"key": "algebra1-unit2", "title
       addBanks(cfg.exam);
       if (cfg.answers && !cfg.hide) applyKeys(cfg.answers);
     }
+    if (cfg.order && cfg.same && !examKey) { store.codeOrders[code] = cfg.order; save(); }
+    else if (!cfg.same || examKey) cfg = { ...cfg, order: null };
     const pre = cfg.checkin ? checkinFor(code) : null;
     try {
       codes = examKey ? [examVersionCode(examKey, CFG.sampleCodes && store.previewVersion?.[code] || pre?.v || 1)] : expandLessons(cfg.lessons);
@@ -8571,6 +8616,7 @@ window.SATV_CLUES = {"algebra1-unit2": {"unit": {"key": "algebra1-unit2", "title
       plains: list.filter(q => a.scaffolds?.[q.id]?.plain).length,
       questions: list.map((q, i) => ({
         n: i + 1, id: q.id, lesson: q.lessonLabel || "", response: bankResponse(q, a.answers[q.id]) ?? "",
+        ...(q.bankLetter ? { lt: [..."ABCD"].map(L => q.bankLetter[L]).join("") } : {}),   // bank letters of shown A-D (Turn in's review)
         ...(test.sheetGraded ? {} : { answer: q.bankAnswer || keyText(q), correct: G.points(q, a.answers[q.id]) ?? "" }),
         away: a.away?.byQ?.[q.id] || 0,
         clues: a.scaffolds?.[q.id]?.clues ? 1 : 0, hint: a.scaffolds?.[q.id]?.hint ? 1 : 0, plain: a.scaffolds?.[q.id]?.plain ? 1 : 0,
