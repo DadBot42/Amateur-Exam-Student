@@ -49,6 +49,7 @@ button { font: inherit; color: inherit; cursor: pointer; }
 .exam-head .exam-brand { font-size: 14px; color: var(--ink-soft); letter-spacing: .3px; }
 .exam-head .exam-type { margin: 4px 0 0; font-size: 26px; font-weight: 600; color: var(--ink); padding-bottom: 10px; border-bottom: 1px solid var(--ink); }
 .exam-head .exam-title { margin-top: 10px; font-size: 16px; color: var(--ink); }
+.exam-card .exam-credit { margin: 8px 0 0; text-align: center; }
 .who-card { margin-bottom: 12px; }
 .checkin-box { flex: 1; min-width: 220px; }
 .cb-note { text-align: center; margin-top: 22px; }
@@ -6608,6 +6609,7 @@ window.SATV_CLUES = {"algebra1-unit2": {"unit": {"key": "algebra1-unit2", "title
   store.attempts = store.attempts || [];
   store.browserId = store.browserId || Date.now().toString(36) + Math.random().toString(36).slice(2, 10);
   store.codeKeys = store.codeKeys || {};
+  store.codeExams = store.codeExams || {};   // fixed unit exams sent by the code lookup, kept so a resumed exam rebuilds
   const save = () => { try { localStorage.setItem(KEY, JSON.stringify(store)); } catch (e) { /* storage unavailable */ } };
   // Check-in (classroom edition, codes with a Roster): the teacher's signed-in deployment sends the student back here
   // with #ci=1&code=..&hour=..&name=..&v=.. (or &nr=1: school account not on the Roster). Kept for this code only,
@@ -6634,27 +6636,32 @@ window.SATV_CLUES = {"algebra1-unit2": {"unit": {"key": "algebra1-unit2", "title
   // Each bank becomes a one-module "test" of Math questions written as HTML with \( \) math.
   // Banks arrive either as a plain list (older builds) or as { banks, clueSets }.
   const BANKS = [];
+  // Fixed unit exams (docs/PLAN-unit-exams.md): each version is a hidden bank (bank.exam "A1U2", bank.version n),
+  // never listed with the lessons. The student site gets them only from the code lookup while the code is open.
+  const EXAMS = [];
+  const bankOf = c => BANKS.find(b => b.code === c) || EXAMS.find(b => b.code === c);
   const CLUESETS = {};  // unit key -> { unit, clues: [{ id, n, title, steps, watch, see }] }
   const practiceMinutes = n => Math.round(n * (CFG.minutesPerPracticeQuestion || 1.6));
   function addBanks(data, clueSets) {
     const list = Array.isArray(data) ? data : (data && data.banks) || [];
     Object.assign(CLUESETS, clueSets || (!Array.isArray(data) && data && data.clueSets) || {});
     for (const b of list) {
-      const code = b.bank.code, short = b.bank.lesson.split(":")[0];
+      if (b.bank.exam && EXAMS.some(x => x.code === b.bank.code)) continue;
+      const code = b.bank.code, short = String(b.bank.lesson || b.bank.title).split(":")[0];
       const qs = b.questions.map(q => ({
         ...q, section: "math", module: 1, html: true, source: `Amateur Exam ${code}`,
         bankCode: code, lessonLabel: short, unit: b.bank.unit || null,
         choices: q.choices && q.choices.map(c => ({ label: c.label, text: c.html })) }));
-      BANKS.push({ id: "bank-" + code, code, kind: "bank", title: b.bank.title, course: b.bank.course, unit: b.bank.unit || null,
-        lesson: b.bank.lesson, lessonShort: short, intro: b.bank.intro, credit: b.bank.source, questions: qs,
-        minutes: practiceMinutes(qs.length) });
+      (b.bank.exam ? EXAMS : BANKS).push({ id: "bank-" + code, code, kind: "bank", title: b.bank.title, course: b.bank.course, unit: b.bank.unit || null,
+        lesson: b.bank.lesson || b.bank.title, lessonShort: short, intro: b.bank.intro, credit: b.bank.source, questions: qs,
+        minutes: b.bank.minutes || practiceMinutes(qs.length), exam: b.bank.exam || "", version: b.bank.version || 0 });
     }
     Object.values(store.codeKeys).forEach(applyKeys);
   }
   // A code with Hide answers off sends its questions' answers and explanations ({ id: { a, x } }); the classroom
   // page's own data has none. They are kept per code (store.codeKeys) so a set resumed later still grades.
   function applyKeys(map) {
-    for (const b of BANKS) {
+    for (const b of [...BANKS, ...EXAMS]) {
       for (const q of b.questions) {
         const k = map[q.id];
         if (!k) continue;
@@ -6874,16 +6881,18 @@ window.SATV_CLUES = {"algebra1-unit2": {"unit": {"key": "algebra1-unit2", "title
     const o = Object.fromEntries(all.map(s => s.split("=")));
     const level = Math.min(5, Math.max(1, Number(o.d) || 3)), count = Number(o.n) || 0;
     const codes = list.split(",").filter(Boolean);
-    const parts = codes.map(c => BANKS.find(b => b.code === c));
+    const parts = codes.map(bankOf);
     if (!parts.length || parts.some(p => !p)) return null;
     parts.forEach(prepBank);
+    // A fixed exam version keeps IM's order and its built answer letters (checked by Lessons' check_exam.py).
+    const exam = parts.length === 1 && parts[0].exam ? parts[0] : null;
     // As on the SAT, a set runs from easier to harder questions (stable sort: lesson and bank order within each level).
     const STEP = { Easy: 0, Medium: 1, Hard: 2 };
-    const picked = (opts.length ? pickQuestions(parts, level, setSize(parts, { level, count }), o.s || "") : parts.flatMap(p => p.questions))
+    const picked = exam ? exam.questions.map(q => ({ ...q })) : (opts.length ? pickQuestions(parts, level, setSize(parts, { level, count }), o.s || "") : parts.flatMap(p => p.questions))
       .map((q, i) => ({ q, i })).sort((a, b) => ((STEP[a.q.difficulty] ?? 1) - (STEP[b.q.difficulty] ?? 1)) || a.i - b.i).map(x => x.q);
     let n = 0;
     const questions = picked.map(q => ({ ...q, number: ++n, origNumber: q.number }));
-    const balanced = o.a === "1" && balanceLetters(questions, id);
+    const balanced = !exam && o.a === "1" && balanceLetters(questions, id);
     const courses = [...new Set(parts.map(p => p.course))];
     const whole = courses.length === 1 && BANKS.filter(b => b.course === courses[0]).length === parts.length && parts.length > 1;
     const nums = parts.map(p => p.lessonShort.replace(/^Lesson\s*/i, ""));
@@ -6901,7 +6910,7 @@ window.SATV_CLUES = {"algebra1-unit2": {"unit": {"key": "algebra1-unit2", "title
       minutes: Number(o.m) > 0 ? Number(o.m) : 0, noScaffolds: o.c === "0", helpSteps: Math.min(3, Math.max(1, Number(o.p) || 3)), review: o.r === undefined ? 2 : Number(o.r),
       sheetGraded: o.h === "1", trackLeaving: o.l === "1", blockCopy: o.b === "1" } : null;
     return {
-      id, kind: "bank", mixed: parts.length > 1, codes, balanced, prepped: true, unit: parts[0].unit, questions,
+      id, kind: "bank", mixed: parts.length > 1, codes, balanced, examVersion: exam ? exam.version : 0, prepped: true, unit: parts[0].unit, questions,
       code: coded?.code || "", examType: coded?.examType || "", noScaffolds: Boolean(coded?.noScaffolds), helpSteps: coded?.helpSteps || 3, // The classroom preview (sample codes, no Sheet) always shows the score and full review, whatever the code says,
       // also for attempts saved before this rule (they rebuild from the id). The student site keeps the code's setting.
       review: coded && !CFG.sampleCodes ? coded.review : 2,
@@ -6909,8 +6918,8 @@ window.SATV_CLUES = {"algebra1-unit2": {"unit": {"key": "algebra1-unit2", "title
       title: coded?.title ? coded.title : opts.length ? `${name} (${LEVELS[level - 1]}, ${questions.length} questions)` : name,
       course: courses.join(", "),
       lesson: `${parts.length === 1 ? parts[0].lesson : `${parts.length} lessons`}, ${questions.length} questions`
-        + (opts.length ? ` (${tally.map(([d, k]) => `${k} ${d.toLowerCase()}`).join(", ")})` : ""),
-      credit: [...new Set(parts.map(p => p.credit))].join("; "), minutes: coded?.minutes || practiceMinutes(questions.length),
+        + (opts.length && !exam && tally.length ? ` (${tally.map(([d, k]) => `${k} ${d.toLowerCase()}`).join(", ")})` : ""),
+      credit: [...new Set(parts.map(p => p.credit))].join("; "), minutes: coded?.minutes || (exam ? exam.minutes : practiceMinutes(questions.length)),
     };
   }
 
@@ -7250,8 +7259,16 @@ window.SATV_CLUES = {"algebra1-unit2": {"unit": {"key": "algebra1-unit2", "title
       store.codeKeys[code] = cfg.answers; save();
       applyKeys(cfg.answers);
     }
+    const examKey = examOf(cfg.lessons);
+    if (examKey && cfg.exam) {   // the lookup sends the exam's versions only while the code is open
+      store.codeExams[code] = cfg.exam; save();
+      addBanks(cfg.exam);
+      if (cfg.answers && !cfg.hide) applyKeys(cfg.answers);
+    }
+    const pre = cfg.checkin ? checkinFor(code) : null;
     try {
-      codes = expandLessons(cfg.lessons);
+      codes = examKey ? [examVersionCode(examKey, CFG.sampleCodes && store.previewVersion?.[code] || pre?.v || 1)] : expandLessons(cfg.lessons);
+      if (examKey) cfg = { ...cfg, count: 0, same: true, help: 0, clues: false };   // exams: no clues or hints
       id = codeSetId(cfg, codes);
       test = await loadTest(id);
     } catch (e) {
@@ -7265,7 +7282,7 @@ window.SATV_CLUES = {"algebra1-unit2": {"unit": {"key": "algebra1-unit2", "title
       test.trackLeaving ? "Leaving the test is recorded" : "",
       cfg.closes ? `Closes ${esc(new Date(cfg.closes).toLocaleString([], { dateStyle: "medium", timeStyle: "short" }))}` : ""].filter(Boolean);
     showCbNote(test.examType);
-    box.innerHTML = `<div class="card exam-card">${examHead(test.examType, test.title)}</div>
+    box.innerHTML = `<div class="card exam-card">${examHead(test.examType, test.title)}${test.examVersion && test.credit ? `<p class="note exam-credit">${esc(test.credit)}</p>` : ""}</div>
       <div class="card row who-card">${cfg.checkin ? checkinFields(code) : whoFields(cfg.roster)}</div>
       <div class="card row code-card" style="justify-content:space-between">
       <div><span class="note">${test.questions.length} questions &middot; ${test.minutes} minutes &middot; ${extras.join(" &middot; ")}</span></div>
@@ -7273,6 +7290,22 @@ window.SATV_CLUES = {"algebra1-unit2": {"unit": {"key": "algebra1-unit2", "title
     const who = cfg.checkin ? checkinFor(code) || false : null;
     wireWho(cfg.checkin ? null : cfg.roster, who);
     $("#code-start").onclick = () => start(id, null, cfg.checkin ? null : cfg.roster, who);
+    // Classroom preview only (no Sheet, no Versions tab): the teacher can look at each version.
+    if (examKey && CFG.sampleCodes) {
+      const n = EXAMS.filter(b => b.exam === examKey).length;
+      box.querySelector(".code-card > div").insertAdjacentHTML("beforeend", `<label class="field note">Preview version
+        <select id="preview-version">${Array.from({ length: n }, (_, i) => `<option${i + 1 === test.examVersion ? " selected" : ""}>${i + 1}</option>`).join("")}</select></label>`);
+      $("#preview-version").onchange = e => {
+        store.previewVersion = { ...(store.previewVersion || {}), [code]: Number(e.target.value) }; save(); openCode(code);
+      };
+    }
+  }
+  // Codes tab Lessons "EXAM:A1U2" = a fixed unit exam; the student's version (Versions tab, via Check in) picks the set.
+  const examOf = lessons => (String(lessons || "").trim().toUpperCase().match(/^EXAM:([A-Z0-9]+)$/) || [])[1] || "";
+  function examVersionCode(key, v) {
+    const all = EXAMS.filter(b => b.exam === key).sort((a, b) => a.version - b.version);
+    if (!all.length) throw new Error(`The ${key} exam isn't on this page.`);
+    return (all.find(b => b.version === Number(v)) || all[0]).code;
   }
   // Check in: a top-level visit to the turn-in deployment (school sign-in), which finds the student on the Roster by
   // their email and links back here. Names never come through the open codes lookup.
@@ -7544,6 +7577,7 @@ window.SATV_CLUES = {"algebra1-unit2": {"unit": {"key": "algebra1-unit2", "title
         qIdx: plan.map(() => 0), onReview: plan.map(() => false), seenDirections: plan.map(() => false),
         answers: {}, marked: {}, elim: {}, hl: {}, startedAt: Date.now(), finishedAt: null,
       };
+      if (test.examVersion) a.version = test.examVersion;
       store.attempts.push(a); save();
       if (CODE_MODE && test.code && CFG.codesUrl) {
         const enc = encodeURIComponent;
@@ -8338,7 +8372,7 @@ window.SATV_CLUES = {"algebra1-unit2": {"unit": {"key": "algebra1-unit2", "title
       const bar = v => `<td>${v.right}/${v.total}</td><td><div class="bar"><i style="width:${(100 * v.right / v.total).toFixed(0)}%"></i></div></td>`;
       const lessonTable = byLesson ? `<h2>By lesson</h2><div class="card"><table class="skills">
           <tr><th>Lesson</th><th>Correct</th><th></th><th>Help opened</th></tr>
-          ${[...byLesson].map(([code, v]) => { const b = BANKS.find(x => x.code === code);
+          ${[...byLesson].map(([code, v]) => { const b = bankOf(code);
             return `<tr><td>${esc(b ? `${b.lessonShort}: ${b.title}` : code)}</td>${bar(v)}<td>${v.opened}</td></tr>`; }).join("")}
           </table></div>` : "";
       const clueTable = byClue && byClue.size ? `<h2>By anchor clue</h2><div class="card"><table class="skills">
@@ -8567,6 +8601,8 @@ window.SATV_CLUES = {"algebra1-unit2": {"unit": {"key": "algebra1-unit2", "title
   // Banks come from window.SATV_BANKS + window.SATV_CLUES: banks.js in the local app, and a script inside
   // the page itself in the built pages (tools/build_web.py), which fetch nothing.
   if (window.SATV_BANKS) addBanks(window.SATV_BANKS, window.SATV_CLUES);
+  if (window.SATV_EXAMS) addBanks(window.SATV_EXAMS);
+  Object.values(store.codeExams).forEach(list => addBanks(list));
   home();
 })();
 </script>
