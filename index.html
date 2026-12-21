@@ -50,6 +50,7 @@ button { font: inherit; color: inherit; cursor: pointer; }
 .exam-head .exam-type { margin: 4px 0 0; font-size: 26px; font-weight: 600; color: var(--ink); padding-bottom: 10px; border-bottom: 1px solid var(--ink); }
 .exam-head .exam-title { margin-top: 10px; font-size: 16px; color: var(--ink); }
 .who-card { margin-bottom: 12px; }
+.checkin-box { flex: 1; min-width: 220px; }
 .cb-note { text-align: center; margin-top: 22px; }
 .settings-btn { margin-left: auto; }
 .notice-line { font-size: 12px; color: var(--ink-soft); text-align: center; margin: 22px 0 4px; }
@@ -6575,6 +6576,26 @@ window.SATV_CLUES = {"algebra1-unit2": {"unit": {"key": "algebra1-unit2", "title
   store.browserId = store.browserId || Date.now().toString(36) + Math.random().toString(36).slice(2, 10);
   store.codeKeys = store.codeKeys || {};
   const save = () => { try { localStorage.setItem(KEY, JSON.stringify(store)); } catch (e) { /* storage unavailable */ } };
+  // Check-in (classroom edition, codes with a Roster): the teacher's signed-in deployment sends the student back here
+  // with #ci=1&code=..&hour=..&name=..&v=.. (or &nr=1: school account not on the Roster). Kept for this code only,
+  // for 12 hours, and cleared from the address bar at once. The Sheet re-checks name and version at Turn in.
+  const CHECKIN_HOURS = 12;
+  (function readCheckin() {
+    if (!CODE_MODE || !/^#ci=1(&|$)/.test(location.hash)) return;
+    const q = new URLSearchParams(location.hash.slice(1)), code = String(q.get("code") || "").toUpperCase();
+    try { history.replaceState(null, "", location.pathname + location.search); } catch (e) { /* keep going */ }
+    if (!/^[0-9A-F]{6}$/.test(code)) return;
+    store.checkin = q.get("nr") ? { code, nr: true, at: Date.now() }
+      : { code, hour: String(q.get("hour") || "").slice(0, 40), name: String(q.get("name") || "").slice(0, 80),
+          v: Math.max(1, Math.floor(Number(q.get("v")) || 1)), at: Date.now() };
+    if (store.checkin.name) { store.student = store.checkin.name; store.hour = store.checkin.hour; }
+    store.lastCode = code;
+    save();
+  })();
+  const checkinFor = code => {
+    const c = store.checkin;
+    return c && c.code === code && Date.now() - c.at < CHECKIN_HOURS * 3600e3 ? c : null;
+  };
 
   // ------------------------------------------------------------ lesson practice sets (original banks)
   // Each bank becomes a one-module "test" of Math questions written as HTML with \( \) math.
@@ -6860,7 +6881,7 @@ window.SATV_CLUES = {"algebra1-unit2": {"unit": {"key": "algebra1-unit2", "title
         <button class="btn small settings-btn" id="settings" title="Settings" aria-label="Settings">&#9881; Settings</button></div>
       ${CODE_MODE ? `<div class="card steps"><b>How to take a test</b><ol>
         <li>Type the <b>test code</b> your teacher gave you and press <b>Check</b>.</li>
-        <li>Choose your <b>class hour</b> and your <b>name</b>. If your name isn't there, tell your teacher.</li>
+        <li>Press <b>Check in</b> and sign in with your school account (or, if the page asks, choose your <b>class hour</b> and <b>name</b>). If your name isn't right, tell your teacher.</li>
         <li>Make sure it's the right test (title, number of questions, time), then press <b>Start</b>. The timer starts then.</li>
         <li>Stay on this tab until you turn it in. Leaving the test may be recorded.</li>
         <li>When you finish, press <b>Turn in</b> and check that the new tab says “Turned in.”</li></ol></div>` : ""}
@@ -7130,12 +7151,25 @@ window.SATV_CLUES = {"algebra1-unit2": {"unit": {"key": "algebra1-unit2", "title
       cfg.closes ? `Closes ${esc(new Date(cfg.closes).toLocaleString([], { dateStyle: "medium", timeStyle: "short" }))}` : ""].filter(Boolean);
     showCbNote(test.examType);
     box.innerHTML = `<div class="card exam-card">${examHead(test.examType, test.title)}</div>
-      <div class="card row who-card">${whoFields(cfg.roster)}</div>
+      <div class="card row who-card">${cfg.checkin ? checkinFields(code) : whoFields(cfg.roster)}</div>
       <div class="card row code-card" style="justify-content:space-between">
       <div><span class="note">${test.questions.length} questions &middot; ${test.minutes} minutes &middot; ${extras.join(" &middot; ")}</span></div>
       <button class="btn gold" id="code-start">Start</button></div>`;
-    wireWho(cfg.roster);
-    $("#code-start").onclick = () => start(id, null, cfg.roster);
+    const who = cfg.checkin ? checkinFor(code) || false : null;
+    wireWho(cfg.checkin ? null : cfg.roster, who);
+    $("#code-start").onclick = () => start(id, null, cfg.checkin ? null : cfg.roster, who);
+  }
+  // Check in: a top-level visit to the turn-in deployment (school sign-in), which finds the student on the Roster by
+  // their email and links back here. Names never come through the open codes lookup.
+  const checkinHref = code => `${CFG.resultsUrl}?checkin=${encodeURIComponent(code)}&back=${encodeURIComponent(location.origin + location.pathname)}`;
+  function checkinFields(code) {
+    const who = checkinFor(code), again = `<a class="note" href="${esc(checkinHref(code))}" target="_top">Check in again</a>`;
+    if (!who) return `<div class="checkin-box"><b>Check in first.</b>
+        <span class="note">Your teacher's class list needs your school sign-in. Choose Check in, then Continue to come back here.</span></div>
+      <a class="btn gold" id="checkin-btn" href="${esc(checkinHref(code))}" target="_top">Check in</a>`;
+    if (who.nr) return `${whoFields(null)}<span class="note">Your school account isn't on your teacher's list: type your name, and tell your teacher. ${again}</span>`;
+    return `<div class="checkin-box" id="checked-in">Checked in: <b>${esc(who.name)}</b> &middot; Hour ${esc(who.hour)}</div>
+      <span class="note">Not you? ${again}</span>`;
   }
   // Who is taking it: with the teacher's Roster, drop-downs of hours and names (spelled as the teacher wrote them);
   // without one, a typed name.
@@ -7147,7 +7181,8 @@ window.SATV_CLUES = {"algebra1-unit2": {"unit": {"key": "algebra1-unit2", "title
       <label class="field">Your name<select id="student-pick"></select></label>
       <span class="note">Name not listed? Tell your teacher.</span>`;
   }
-  function wireWho(roster) {
+  function wireWho(roster, who) {
+    if (who === false || (who && !who.nr)) return;   // waiting for Check in, or checked in by name
     if (!roster?.length) {
       $("#student").addEventListener("input", e => { store.student = e.target.value; save(); });
       return;
@@ -7366,8 +7401,10 @@ window.SATV_CLUES = {"algebra1-unit2": {"unit": {"key": "algebra1-unit2", "title
   const modLabel = (a, p) => a.kind === "bank" ? a.title : planLabel(p);
   const moduleMinutes = (test, p) => test.minutes || CFG.minutes[p.section];
 
-  function start(testId, onlyModule, roster) {
+  function start(testId, onlyModule, roster, who) {
     let hour = "";
+    if (who === false) { notice("Check in first", "Choose Check in and sign in with your school account, then choose Continue and Start."); return; }
+    if (who && !who.nr) { hour = who.hour; store.hour = who.hour; store.student = who.name; save(); }
     if (roster?.length) {   // classroom with a Roster: the hour and name must be picked from its lists
       hour = $("#hour")?.value || "";
       const name = $("#student-pick")?.value || "";
@@ -7387,6 +7424,7 @@ window.SATV_CLUES = {"algebra1-unit2": {"unit": {"key": "algebra1-unit2", "title
       const a = {
         id: Date.now().toString(36) + Math.random().toString(36).slice(2, 6),
         testId, kind: test.kind || "test", title: test.title, student: store.student.trim(), hour, mult, plan, phase: 0,
+        ...(who ? { version: who.v || 1, checkedIn: who.nr ? "not on roster" : "yes" } : {}),
         timeLeft: plan.map(p => Math.round((p.kind === "break" ? CFG.minutes.break : moduleMinutes(test, p) * mult) * 60)),
         qIdx: plan.map(() => 0), onReview: plan.map(() => false), seenDirections: plan.map(() => false),
         answers: {}, marked: {}, elim: {}, hl: {}, startedAt: Date.now(), finishedAt: null,
@@ -8327,7 +8365,7 @@ window.SATV_CLUES = {"algebra1-unit2": {"unit": {"key": "algebra1-unit2", "title
     const t = tally(a, test), list = t.mods.flatMap(m => m.list);
     const allowed = Math.round(moduleMinutes(test, a.plan[0]) * (a.mult || 1) * 60);
     return {
-      v: 1, attemptId: a.id, student: a.student || "", hour: a.hour || "", code: test.code || "", setId: a.testId, title: a.title, kind: a.kind,
+      v: 1, attemptId: a.id, student: a.student || "", hour: a.hour || "", version: a.version || null, code: test.code || "", setId: a.testId, title: a.title, kind: a.kind,
       startedAt: new Date(a.startedAt).toISOString(), finishedAt: new Date(a.finishedAt || Date.now()).toISOString(),
       mult: a.mult || 1, secondsAllowed: a.kind === "bank" ? allowed : null,
       secondsUsed: a.kind === "bank" ? Math.max(0, allowed - (a.timeLeft?.[0] ?? 0)) : null,
