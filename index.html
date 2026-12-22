@@ -473,6 +473,22 @@ h3 > svg:first-child { width: 20px; height: 20px; stroke: currentColor; fill: no
 .short-review { white-space: pre-wrap; border: 1px solid #c9ced8; border-radius: 8px; padding: 10px 12px; background: #f7f8fa; }
 .qres.part { background: #c98a1b; }
 .qres.toscore { background: #6a5acd; }
+/* Drawing on a grid (unit exams, PLAN-nightly D; app/drawing.js) */
+.draw-box { margin-top: 10px; }
+.draw-tools { max-width: max(300px, min(520px, calc((100vh - 380px) * 1.07))); display: flex; gap: 6px; align-items: center; flex-wrap: wrap; margin-bottom: 8px; }
+.draw-tools .spacer { flex: 1; }
+.draw-tool, .draw-act { font: inherit; font-size: 15px; font-weight: 600; min-height: 40px; padding: 6px 16px; border: 1.5px solid #8b93a5; border-radius: 999px; background: #fff; color: #1b2233; cursor: pointer; }
+.draw-tool.on { background: var(--select-bg); border-color: var(--select); color: #10204a; }
+.draw-act:hover, .draw-tool:hover { border-color: var(--select); }
+.draw-surface { position: relative; line-height: 0; width: 100%; max-width: max(300px, min(520px, calc((100vh - 380px) * 1.07))); border: 1px solid #d6dae3; border-radius: 8px; background: #fff; }
+.draw-surface figure { margin: 0; }
+.draw-surface figure svg { width: 100%; height: auto; display: block; }
+.draw-surface .draw-layer { touch-action: none; cursor: crosshair; user-select: none; -webkit-user-select: none; }
+.draw-msg { min-height: 1.4em; margin: 4px 0; }
+.draw-box textarea { width: 100%; max-width: 520px; min-height: 60px; font: 16px/1.5 inherit; font-family: inherit; padding: 8px 10px; border: 1.5px solid #8b93a5; border-radius: 8px; resize: vertical; box-sizing: border-box; display: block; }
+.draw-review { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 16px; align-items: start; }
+.draw-review .draw-view figure svg { width: 100%; height: auto; display: block; }
+@media (max-width: 700px) { .draw-review { grid-template-columns: 1fr; } }
 
 </style>
 <div id="app"></div>
@@ -597,10 +613,10 @@ window.SATV_PUBLISHED = "2026-12-21";</script>
   // Select all that apply: the response is the chosen letters, "A,C" (any order, any separator).
   function letters(v) { return Array.from(new Set(String(v == null ? "" : v).toUpperCase().match(/[A-H]/g) || [])).sort(); }
 
-  // Points for one question, 0 to 1, or null when the teacher scores it (type "short") or the page has no key.
+  // Points for one question, 0 to 1, or null when the teacher scores it (types "short" and "draw") or the page has no key.
   // Select all (docs/PLAN-unit-exams.md 2a): (right picks - wrong picks) / number of right answers, not below 0.
   function points(question, response) {
-    if (question.type === "short") return null;
+    if (question.type === "short" || question.type === "draw") return null;
     if (question.answer === undefined || question.answer === null) return null;   // no key on this page
     if (response === undefined || response === null || response === "") return 0;
     if (question.type === "spr") return gradeSpr(response, question.answer) ? 1 : 0;
@@ -628,6 +644,112 @@ window.SATV_PUBLISHED = "2026-12-21";</script>
   }
 
   window.SATV_GRADING = { grade, points, total, letters, gradeSpr, validEntry, preview, parseExact };
+})();
+</script>
+<script>// Drawing answers on a grid (PLAN-nightly D, 2026-12-21): unit-exam items of type "draw".
+// The student draws over the item's own graph figure (figureHtml); the geometry from the build (build_banks.graph_svg,
+// q.grid: x, y ranges, xs, ys grid steps, box [left, top, right, bottom] and vb [width, height] in SVG units) maps
+// graph units to the SVG. A drawing is saved as compact JSON in graph units, in the answer like a typed answer:
+//   {"d": [["p", x, y], ["l", x1, y1, x2, y2], ["s", x, y, x, y, ...]], "n": "note"}
+// p a point and l a line through two points (both snapped to grid points), s a free pen stroke. The teacher scores it
+// (grading.js: points null). Shared by app.js (drawing and review), results.js (teacher page) and turnin.gs's cap.
+(function () {
+  const MAX = 8000;        // characters of a saved drawing (turnin.gs DRAW_MAX; a Sheet cell holds 50,000)
+  const NOTE_MAX = 500;    // characters of the typed note under the grid
+  const STROKE_MAX = 300;  // points kept in one pen stroke
+  const INK = "#1f5fbf";
+
+  const fin = v => typeof v === "number" && isFinite(v);
+  const r2 = v => Math.round(v * 100) / 100;
+
+  // A saved answer back to {d, n}; anything malformed is dropped (the answer came from a student's browser).
+  function parse(s) {
+    let o = null;
+    try { o = typeof s === "string" && s ? JSON.parse(s) : s; } catch (e) { o = null; }
+    const out = { d: [], n: "" };
+    if (!o || typeof o !== "object") return out;
+    if (typeof o.n === "string") out.n = o.n.slice(0, NOTE_MAX);
+    (Array.isArray(o.d) ? o.d : []).forEach(m => {
+      if (!Array.isArray(m)) return;
+      const t = m[0], v = m.slice(1);
+      if (!v.every(fin)) return;
+      if (t === "p" && v.length === 2) out.d.push(["p", ...v]);
+      else if (t === "l" && v.length === 4 && (v[0] !== v[2] || v[1] !== v[3])) out.d.push(["l", ...v]);
+      else if (t === "s" && v.length >= 4 && v.length % 2 === 0) out.d.push(["s", ...v.slice(0, 2 * STROKE_MAX)]);
+    });
+    return out;
+  }
+  // {d, n} to the saved text; "" when there is nothing drawn or typed.
+  function dump(o) {
+    const n = (o.n || "").slice(0, NOTE_MAX);
+    if (!o.d.length && !n.trim()) return "";
+    return JSON.stringify(n ? { d: o.d, n } : { d: o.d });
+  }
+  const empty = s => !parse(s).d.length && !parse(s).n.trim();
+  // Room for another mark: the marks stay under MAX less the most a note can take (quotes and newlines escape to two).
+  const fits = o => JSON.stringify(o.d).length <= MAX - 2 * NOTE_MAX - 16;
+
+  // Graph units <-> SVG units.
+  function toSvg(g, x, y) {
+    const [l, t, r, b] = g.box;
+    return [l + (x - g.x[0]) / (g.x[1] - g.x[0]) * (r - l), t + (g.y[1] - y) / (g.y[1] - g.y[0]) * (b - t)];
+  }
+  function toGraph(g, px, py) {
+    const [l, t, r, b] = g.box;
+    return [g.x[0] + (px - l) / (r - l) * (g.x[1] - g.x[0]), g.y[1] - (py - t) / (b - t) * (g.y[1] - g.y[0])];
+  }
+  const clamp = (v, lo, hi) => Math.min(hi, Math.max(lo, v));
+  // The nearest grid point (points and line ends snap to it).
+  function snap(g, x, y) {
+    const sx = g.xs || 1, sy = g.ys || 1;
+    return [r2(clamp(Math.round(x / sx) * sx, g.x[0], g.x[1])), r2(clamp(Math.round(y / sy) * sy, g.y[0], g.y[1]))];
+  }
+  const inside = (g, x, y) => x >= g.x[0] && x <= g.x[1] && y >= g.y[0] && y <= g.y[1];
+
+  // A line through two points, cut to the grid's edges: [x1, y1, x2, y2] in graph units.
+  function extend(g, x1, y1, x2, y2) {
+    const [X0, X1] = g.x, [Y0, Y1] = g.y, dx = x2 - x1, dy = y2 - y1;
+    const ts = [];
+    if (dx) ts.push((X0 - x1) / dx, (X1 - x1) / dx);
+    if (dy) ts.push((Y0 - y1) / dy, (Y1 - y1) / dy);
+    const pts = ts.map(t => [x1 + t * dx, y1 + t * dy]).filter(([x, y]) => x >= X0 - 1e-9 && x <= X1 + 1e-9 && y >= Y0 - 1e-9 && y <= Y1 + 1e-9);
+    if (pts.length < 2) return [x1, y1, x2, y2];
+    pts.sort((a, b) => (a[0] - b[0]) || (a[1] - b[1]));
+    return [...pts[0], ...pts[pts.length - 1]];
+  }
+
+  // SVG for the marks (numbers only: parse() keeps nothing else), in the figure's own SVG units.
+  function marks(g, o, extra) {
+    const f = v => Math.round(v * 10) / 10;
+    const out = o.d.map(m => {
+      if (m[0] === "p") { const [x, y] = toSvg(g, m[1], m[2]); return `<circle cx="${f(x)}" cy="${f(y)}" r="3.4" fill="${INK}"/>`; }
+      if (m[0] === "l") {
+        const e = extend(g, m[1], m[2], m[3], m[4]), a = toSvg(g, e[0], e[1]), b = toSvg(g, e[2], e[3]);
+        const p = toSvg(g, m[1], m[2]), q = toSvg(g, m[3], m[4]);
+        return `<line x1="${f(a[0])}" y1="${f(a[1])}" x2="${f(b[0])}" y2="${f(b[1])}" stroke="${INK}" stroke-width="2.2" stroke-linecap="round"/>`
+          + `<circle cx="${f(p[0])}" cy="${f(p[1])}" r="2.4" fill="${INK}"/><circle cx="${f(q[0])}" cy="${f(q[1])}" r="2.4" fill="${INK}"/>`;
+      }
+      const pts = [];
+      for (let i = 1; i < m.length; i += 2) pts.push(toSvg(g, m[i], m[i + 1]).map(f).join(","));
+      return `<polyline points="${pts.join(" ")}" fill="none" stroke="${INK}" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/>`;
+    });
+    return out.join("") + (extra || "");
+  }
+  const layer = (g, inner, cls) => `<svg class="${cls || "draw-layer"}" viewBox="0 0 ${g.vb[0]} ${g.vb[1]}" style="position:absolute;left:0;top:0;width:100%;height:100%;overflow:visible">${inner}</svg>`;
+  const escText = s => String(s).replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c]);
+
+  // A finished drawing over its grid, for the review and the teacher's scoring box. Inline styles: works on any page.
+  function view(figureHtml, g, saved) {
+    const o = parse(saved);
+    if (!g || !g.box) return `<i>This drawing can't be shown: the grid is missing from the key.</i>`;
+    const blank = !o.d.length;
+    return `<div class="draw-view" style="max-width:420px">
+      <div style="position:relative;line-height:0">${String(figureHtml || "").replace("<figure>", "<figure style=\"margin:0\">").replace("<svg ", "<svg style=\"width:100%;height:auto;display:block\" ")}${layer(g, marks(g, o))}</div>
+      ${blank ? `<p style="margin:6px 0 0"><i>Nothing drawn.</i></p>` : ""}
+      ${o.n.trim() ? `<div style="white-space:pre-wrap;margin-top:6px;padding:6px 8px;border:1px solid #d6dae3;border-radius:8px;background:#fff">${escText(o.n)}</div>` : ""}</div>`;
+  }
+
+  window.SATV_DRAW = { MAX, NOTE_MAX, STROKE_MAX, INK, parse, dump, empty, fits, toSvg, toGraph, snap, inside, extend, marks, layer, view };
 })();
 </script>
 <script>// Question picking and the answer-letter rule, shared by the page (app.js) and the teacher's Apps Script
@@ -7807,6 +7929,11 @@ window.SATV_CLUES = {"algebra1-unit2": {"unit": {"key": "algebra1-unit2", "title
           <div class="pane">${head}${rwStem(q)}${choicesHtml(q)}</div></div>`;
         wirePassage(q);
         wireDivider();
+      } else if (q.type === "draw") {
+        setStage(`<div class="single"><div class="col">${head}
+          ${mathStem(q)}
+          ${drawBox(q)}</div></div>`);
+        wireDraw(q);
       } else if (q.type === "short") {
         setStage(`<div class="single"><div class="col">${head}
           ${mathStem(q)}
@@ -8022,6 +8149,127 @@ window.SATV_CLUES = {"algebra1-unit2": {"unit": {"key": "algebra1-unit2", "title
       ta.onblur = () => { clearTimeout(saveT); keep(); };
       cleanupQ.push(() => { if (saveT) { clearTimeout(saveT); keep(); } });
       left();
+    }
+
+    // ---------- drawing on a grid (unit exams, PLAN-nightly D; app/drawing.js): points and lines snap to grid
+    // points, the pen draws freely; Undo, Clear (Undo brings it back), an optional note. The teacher scores it.
+    const DRAW_TOOLS = [["point", "Point"], ["line", "Line"], ["pen", "Pen"]];
+    const drawTool = () => state.drawTool || "point";
+    function drawBox(q) {
+      const D = window.SATV_DRAW, o = D.parse(a.answers[q.id]), t = drawTool();
+      return `<div class="draw-box" id="draw-box">
+        <div class="draw-tools" role="toolbar" aria-label="Drawing tools">
+          ${DRAW_TOOLS.map(([k, l]) => `<button type="button" class="draw-tool ${t === k ? "on" : ""}" data-tool="${k}" aria-pressed="${t === k}">${l}</button>`).join("")}
+          <span class="spacer"></span>
+          <button type="button" class="draw-act" id="draw-undo">Undo</button>
+          <button type="button" class="draw-act" id="draw-clear">Clear</button></div>
+        <div class="draw-surface" id="draw-surface">${q.figureHtml || ""}${D.layer(q.grid, D.marks(q.grid, o))}</div>
+        <div class="note draw-msg" id="draw-msg" aria-live="polite"></div>
+        <label for="draw-note" class="note">Notes (optional): name your lines and the solution here.${a.spanish && q.stemEsHtml ? ` <span lang="es">Notas (opcional): nombra tus rectas y la solución aquí.</span>` : ""}</label>
+        <textarea id="draw-note" maxlength="${D.NOTE_MAX}" spellcheck="true" aria-label="Notes">${esc(o.n)}</textarea></div>`;
+    }
+    function wireDraw(q) {
+      const D = window.SATV_DRAW, g = q.grid, svg = document.querySelector("#draw-surface .draw-layer"), note = $("#draw-note");
+      if (!g || !svg) return;
+      let o = D.parse(a.answers[q.id]), cleared = null, pending = null, hover = null, stroke = null, noteT = null;
+      const msg = t => { $("#draw-msg").textContent = t || ""; };
+      const hint = () => ({ point: "Tap a grid point to put a point there.",
+        line: pending ? "Now tap a second grid point: the line goes through both." : "Tap a grid point, then a second one: the line goes through both.",
+        pen: "Drag to draw freely." })[drawTool()];
+      const save = () => { a.answers[q.id] = D.dump(o) || undefined; persist(); };
+      const f = v => Math.round(v * 10) / 10;
+      const paint = () => {
+        let extra = "";
+        if (pending) {
+          const [px, py] = D.toSvg(g, pending[0], pending[1]);
+          if (hover && (hover[0] !== pending[0] || hover[1] !== pending[1])) {
+            const e = D.extend(g, pending[0], pending[1], hover[0], hover[1]), p1 = D.toSvg(g, e[0], e[1]), p2 = D.toSvg(g, e[2], e[3]);
+            extra += `<line x1="${f(p1[0])}" y1="${f(p1[1])}" x2="${f(p2[0])}" y2="${f(p2[1])}" stroke="${D.INK}" stroke-width="1.4" stroke-dasharray="4 3" opacity=".7"/>`;
+          }
+          extra += `<circle cx="${f(px)}" cy="${f(py)}" r="4.5" fill="none" stroke="${D.INK}" stroke-width="1.6"/>`;
+        }
+        if (stroke && stroke.length >= 2) {
+          const pts = [];
+          for (let i = 0; i < stroke.length; i += 2) pts.push(D.toSvg(g, stroke[i], stroke[i + 1]).map(f).join(","));
+          extra += `<polyline points="${pts.join(" ")}" fill="none" stroke="${D.INK}" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/>`;
+        }
+        svg.innerHTML = D.marks(g, o, extra);
+      };
+      const at = e => {
+        const p = svg.createSVGPoint();
+        p.x = e.clientX; p.y = e.clientY;
+        const v = p.matrixTransform(svg.getScreenCTM().inverse());
+        return D.toGraph(g, v.x, v.y);
+      };
+      const near = ([x, y]) => x >= g.x[0] - (g.xs || 1) / 2 && x <= g.x[1] + (g.xs || 1) / 2 && y >= g.y[0] - (g.ys || 1) / 2 && y <= g.y[1] + (g.ys || 1) / 2;
+      const add = m => {
+        const next = { d: [...o.d, m], n: o.n };
+        if (!D.fits(next)) { msg("The drawing is full. Undo or Clear to draw more."); return false; }
+        o = next; cleared = null; save(); return true;
+      };
+      const clampPt = ([x, y]) => [Math.round(100 * Math.min(g.x[1], Math.max(g.x[0], x))) / 100, Math.round(100 * Math.min(g.y[1], Math.max(g.y[0], y))) / 100];
+      svg.addEventListener("pointerdown", e => {
+        if (e.button > 0) return;
+        const pt = at(e);
+        if (!near(pt)) return;
+        e.preventDefault();
+        msg("");
+        if (drawTool() === "pen") {
+          stroke = clampPt(pt);
+          try { svg.setPointerCapture(e.pointerId); } catch (err) { /* synthetic events */ }
+          paint();
+          return;
+        }
+        const s2 = D.snap(g, pt[0], pt[1]);
+        if (drawTool() === "point") add(["p", s2[0], s2[1]]);
+        else if (!pending) pending = s2;
+        else if (s2[0] !== pending[0] || s2[1] !== pending[1]) { add(["l", pending[0], pending[1], s2[0], s2[1]]); pending = null; hover = null; }
+        paint();
+        if (!$("#draw-msg").textContent) msg(hint());
+      });
+      svg.addEventListener("pointermove", e => {
+        if (stroke) {
+          const [x, y] = clampPt(at(e)), n = stroke.length;
+          const step = (g.x[1] - g.x[0]) / 120;
+          if (n / 2 < D.STROKE_MAX && Math.hypot(x - stroke[n - 2], y - stroke[n - 1]) >= step) { stroke.push(x, y); paint(); }
+        } else if (pending) {
+          const pt = at(e);
+          hover = near(pt) ? D.snap(g, pt[0], pt[1]) : null;
+          paint();
+        }
+      });
+      const endStroke = () => {
+        if (!stroke) return;
+        const s3 = stroke;
+        stroke = null;
+        if (s3.length >= 4) add(["s", ...s3]);
+        else if (s3.length === 2) add(["s", s3[0], s3[1], s3[0], s3[1]]);   // a dot
+        paint();
+      };
+      svg.addEventListener("pointerup", endStroke);
+      svg.addEventListener("pointercancel", endStroke);
+      const tools = Array.from(document.querySelectorAll(".draw-tool"));
+      tools.forEach(b => b.onclick = () => {
+        state.drawTool = b.dataset.tool;
+        pending = hover = null;
+        tools.forEach(x => { x.classList.toggle("on", x === b); x.setAttribute("aria-pressed", x === b); });
+        paint(); msg(hint());
+      });
+      $("#draw-undo").onclick = () => {
+        if (pending) pending = hover = null;
+        else if (!o.d.length && cleared) { o = { d: cleared, n: o.n }; cleared = null; save(); }
+        else if (o.d.length) { o = { d: o.d.slice(0, -1), n: o.n }; save(); }
+        msg(""); paint();
+      };
+      $("#draw-clear").onclick = () => {
+        pending = hover = null;
+        if (o.d.length) { cleared = o.d; o = { d: [], n: o.n }; save(); msg("Cleared. Undo brings the drawing back."); }
+        paint();
+      };
+      const keepNote = () => { o = { d: o.d, n: note.value.slice(0, D.NOTE_MAX) }; save(); };
+      note.oninput = () => { clearTimeout(noteT); noteT = setTimeout(keepNote, 400); };
+      note.onblur = () => { clearTimeout(noteT); keepNote(); };
+      cleanupQ.push(() => { if (noteT) { clearTimeout(noteT); keepNote(); } });
     }
 
     // ---------- student-produced response
@@ -8346,7 +8594,7 @@ window.SATV_CLUES = {"algebra1-unit2": {"unit": {"key": "algebra1-unit2", "title
   // Unit exams: "Problem 3, part b" (docs/PLAN-unit-exams.md 2b).
   const problemLabel = q => `Problem ${q.problem}${q.part ? `, part ${q.part}` : ""}`;
   // The key as text: a letter, "A, C" for select-all, accepted entries, or nothing for a short answer.
-  const keyText = q => q.type === "short" ? "" : q.type === "multi" ? G.letters(q.answer).join(", ")
+  const keyText = q => q.type === "short" || q.type === "draw" ? "" : q.type === "multi" ? G.letters(q.answer).join(", ")
     : Array.isArray(q.answer) ? q.answer.join(" or ") : q.answer;
 
   // ============================================================ SCORING
@@ -8461,7 +8709,7 @@ window.SATV_CLUES = {"algebra1-unit2": {"unit": {"key": "algebra1-unit2", "title
             <td>${v.right}/${v.total}</td><td><div class="bar"><i style="width:${(100 * v.right / v.total).toFixed(0)}%"></i></div></td></tr>`; }).join("")}
           </table></div>` : ""}
         ${lessonTable}${clueTable}
-        <p class="note">Green is correct, red is incorrect, grey is unanswered.${t.mods.some(m => m.list.some(q => q.type === "multi" || q.type === "short")) ? " Orange is partly correct; purple is scored by your teacher." : ""}${set ? " A gold dot means the clues, the hint or the simple version was opened." : ""}
+        <p class="note">Green is correct, red is incorrect, grey is unanswered.${t.mods.some(m => m.list.some(q => q.type === "multi" || q.type === "short" || q.type === "draw")) ? " Orange is partly correct; purple is scored by your teacher." : ""}${set ? " A gold dot means the clues, the hint or the simple version was opened." : ""}
           ${rv === 2 ? "Select a question to see the answer and explanation." : "Your teacher will go over the answers."}</p>`}
       </div>`;
       $("#home-btn").onclick = home;
@@ -8523,7 +8771,9 @@ window.SATV_CLUES = {"algebra1-unit2": {"unit": {"key": "algebra1-unit2", "title
     const stem = q.html ? `<div class="stem bank-stem">${q.stemHtml}</div>`
       : q.section === "rw" ? (useText ? `<div class="stem">${q.stem}</div>` : "") : `<div class="stem-imgs">${q.stemImgs.map(n => img(test, n)).join("")}</div>`;
     const key = q.type === "multi" ? G.letters(q.answer) : [q.answer], mine = q.type === "multi" ? G.letters(r) : [r];
-    const choices = q.type === "short" ? `<p>Your answer:</p><div class="short-review">${esc(r || "(blank)")}</div>
+    const choices = q.type === "draw" ? `<div class="draw-review"><div><p>Your drawing:</p>${window.SATV_DRAW.view(q.figureHtml, q.grid, r)}</div>
+        ${q.sampleHtml ? `<div><h3>Sample answer</h3><div class="explain">${q.sampleHtml}</div></div>` : ""}</div>`
+      : q.type === "short" ? `<p>Your answer:</p><div class="short-review">${esc(r || "(blank)")}</div>
         ${q.sampleHtml ? `<h3>Sample answer</h3><div class="explain">${q.sampleHtml}</div>` : ""}`
       : q.type === "mcq" || q.type === "multi" ? `<div class="choices">${q.choices.map(c => {
       let cls = "choice";
