@@ -535,7 +535,7 @@ window.SATV_CONFIG = {
 
 Object.assign(window.SATV_CONFIG, { noDownloads: true, edition: "class", resultsUrl: "https://script.google.com/a/macros/eps.k12.mi.us/s/AKfycbz8an-okrkFt4M8MdG4JWdjs-pgCNt5I4bTZ_VmHJUuoLub9-ThsmSZ2b87_pdYshqaOA/exec", codesUrl: "https://script.google.com/macros/s/AKfycbz_EeGkIFkYWm7c_qtS3KKAMd8FP211Z5GFe7wAhfCRFXQzG8Z-p4jq0sV1pp8ni2eR4A/exec" });
 window.SATV_MANIFEST = [];
-window.SATV_PUBLISHED = "2026-12-21";</script>
+window.SATV_PUBLISHED = "2026-12-22";</script>
 <script>// Grading for multiple-choice, select-all (multi) and student-produced response (SPR) answers; typed short
 // answers (short) are scored by the teacher.
 // SPR rules follow the SAT's published entry rules: up to 5 characters for a positive
@@ -718,6 +718,33 @@ window.SATV_PUBLISHED = "2026-12-21";</script>
     return [...pts[0], ...pts[pts.length - 1]];
   }
 
+  // Every other point of a stroke [x, y, x, y, ...], first and last kept (a stroke that reached STROKE_MAX).
+  function thin(v) {
+    const n = v.length / 2, out = [];
+    for (let i = 0; i < n; i++) if (i % 2 === 0 || i === n - 1) out.push(v[2 * i], v[2 * i + 1]);
+    return out;
+  }
+  // A finished stroke without the points that don't change its shape (Douglas-Peucker, 0.3 SVG units), so handwriting
+  // and long sketches stay well under MAX.
+  function simplify(g, v, tol = 0.3) {
+    const n = v.length / 2;
+    if (n < 3) return v;
+    const P = Array.from({ length: n }, (_, i) => toSvg(g, v[2 * i], v[2 * i + 1]));
+    const keep = new Array(n).fill(false), todo = [[0, n - 1]];
+    keep[0] = keep[n - 1] = true;
+    while (todo.length) {
+      const [a, b] = todo.pop(), [ax, ay] = P[a], dx = P[b][0] - ax, dy = P[b][1] - ay, L2 = dx * dx + dy * dy;
+      let far = -1, max = tol;
+      for (let i = a + 1; i < b; i++) {
+        const t = L2 ? clamp(((P[i][0] - ax) * dx + (P[i][1] - ay) * dy) / L2, 0, 1) : 0;
+        const d = Math.hypot(P[i][0] - ax - t * dx, P[i][1] - ay - t * dy);
+        if (d > max) { max = d; far = i; }
+      }
+      if (far > 0) { keep[far] = true; todo.push([a, far], [far, b]); }
+    }
+    return v.filter((_, i) => keep[i >> 1]);
+  }
+
   // SVG for the marks (numbers only: parse() keeps nothing else), in the figure's own SVG units.
   function marks(g, o, extra) {
     const f = v => Math.round(v * 10) / 10;
@@ -749,7 +776,7 @@ window.SATV_PUBLISHED = "2026-12-21";</script>
       ${o.n.trim() ? `<div style="white-space:pre-wrap;margin-top:6px;padding:6px 8px;border:1px solid #d6dae3;border-radius:8px;background:#fff">${escText(o.n)}</div>` : ""}</div>`;
   }
 
-  window.SATV_DRAW = { MAX, NOTE_MAX, STROKE_MAX, INK, parse, dump, empty, fits, toSvg, toGraph, snap, inside, extend, marks, layer, view };
+  window.SATV_DRAW = { MAX, NOTE_MAX, STROKE_MAX, INK, parse, dump, empty, fits, toSvg, toGraph, snap, inside, extend, thin, simplify, marks, layer, view };
 })();
 </script>
 <script>// Question picking and the answer-letter rule, shared by the page (app.js) and the teacher's Apps Script
@@ -3849,7 +3876,7 @@ function wrapB(b) {
   const BIG = 1.4;          // how much the large display size scales the graph's lines, points and numbers
   const GRAPHABLE = new Set(["y", "x", "implicit", "ineq", "point", "points", "param", "polar"]);
   // the copyright notice's date: tools/build.py writes the day it builds (a publish builds first)
-  const PUBLISHED = "Dec 21, 2026";
+  const PUBLISHED = "Dec 22, 2026";
   const SLIDER_RE = /^\s*([A-Za-z](?:_(?:[A-Za-z0-9]+|\{[A-Za-z0-9]+\}))?)\s*=\s*(-?(?:\d+\.?\d*|\.\d+)(?:e-?\d+)?)\s*$/;
   // slider animation, as in Desmos: four modes and a speed ladder (1x sweeps the slider's range in ANIM_SWEEP seconds)
   const ANIM_MODES = [["loop", "Loop forwards and backwards"], ["repeat", "Repeat in one direction"], ["once", "Play once"], ["forever", "Play indefinitely"]];
@@ -8165,13 +8192,15 @@ window.SATV_CLUES = {"algebra1-unit2": {"unit": {"key": "algebra1-unit2", "title
           <button type="button" class="draw-act" id="draw-clear">Clear</button></div>
         <div class="draw-surface" id="draw-surface">${q.figureHtml || ""}${D.layer(q.grid, D.marks(q.grid, o))}</div>
         <div class="note draw-msg" id="draw-msg" aria-live="polite"></div>
-        <label for="draw-note" class="note">Notes (optional): name your lines and the solution here.${a.spanish && q.stemEsHtml ? ` <span lang="es">Notas (opcional): nombra tus rectas y la solución aquí.</span>` : ""}</label>
+        <label for="draw-note" class="note">${esc(q.noteLabel || "Notes (optional):")}${a.spanish && q.stemEsHtml ? ` <span lang="es">${esc(q.noteLabelEs || "Notas (opcional):")}</span>` : ""}</label>
         <textarea id="draw-note" maxlength="${D.NOTE_MAX}" spellcheck="true" aria-label="Notes">${esc(o.n)}</textarea></div>`;
     }
     function wireDraw(q) {
       const D = window.SATV_DRAW, g = q.grid, svg = document.querySelector("#draw-surface .draw-layer"), note = $("#draw-note");
       if (!g || !svg) return;
       let o = D.parse(a.answers[q.id]), cleared = null, pending = null, hover = null, stroke = null, noteT = null;
+      const PEN_GAP = 3;   // screen pixels between two points of a pen stroke
+      let lastPx = null, gap = PEN_GAP;
       const msg = t => { $("#draw-msg").textContent = t || ""; };
       const hint = () => ({ point: "Tap a grid point to put a point there.",
         line: pending ? "Now tap a second grid point: the line goes through both." : "Tap a grid point, then a second one: the line goes through both.",
@@ -8216,6 +8245,7 @@ window.SATV_CLUES = {"algebra1-unit2": {"unit": {"key": "algebra1-unit2", "title
         msg("");
         if (drawTool() === "pen") {
           stroke = clampPt(pt);
+          lastPx = [e.clientX, e.clientY]; gap = PEN_GAP;
           try { svg.setPointerCapture(e.pointerId); } catch (err) { /* synthetic events */ }
           paint();
           return;
@@ -8229,9 +8259,13 @@ window.SATV_CLUES = {"algebra1-unit2": {"unit": {"key": "algebra1-unit2", "title
       });
       svg.addEventListener("pointermove", e => {
         if (stroke) {
-          const [x, y] = clampPt(at(e)), n = stroke.length;
-          const step = (g.x[1] - g.x[0]) / 120;
-          if (n / 2 < D.STROKE_MAX && Math.hypot(x - stroke[n - 2], y - stroke[n - 1]) >= step) { stroke.push(x, y); paint(); }
+          // Spaced in screen pixels (the axes' scales can differ a lot). A very long stroke never stops short: when it
+          // is full, every other point is dropped and the spacing doubles.
+          if (Math.hypot(e.clientX - lastPx[0], e.clientY - lastPx[1]) < gap) return;
+          stroke.push(...clampPt(at(e)));
+          lastPx = [e.clientX, e.clientY];
+          if (stroke.length / 2 >= D.STROKE_MAX) { stroke = D.thin(stroke); gap *= 2; }
+          paint();
         } else if (pending) {
           const pt = at(e);
           hover = near(pt) ? D.snap(g, pt[0], pt[1]) : null;
@@ -8240,7 +8274,7 @@ window.SATV_CLUES = {"algebra1-unit2": {"unit": {"key": "algebra1-unit2", "title
       });
       const endStroke = () => {
         if (!stroke) return;
-        const s3 = stroke;
+        const s3 = D.simplify(g, stroke);
         stroke = null;
         if (s3.length >= 4) add(["s", ...s3]);
         else if (s3.length === 2) add(["s", s3[0], s3[1], s3[0], s3[1]]);   // a dot
