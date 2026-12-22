@@ -1,0 +1,5 @@
+
+# secrets (rule 2026-12-20)
+.env*
+*.pem
+*.key
