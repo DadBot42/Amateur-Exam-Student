@@ -239,6 +239,7 @@ mjx-container[jax="SVG"] > svg { overflow: visible; }
 .steps ol { margin: 6px 0 0 20px; padding: 0; }
 #code-form { align-items: flex-end; }
 .code-hint { align-self: center; margin: 0; }
+#code::placeholder { text-transform: none; letter-spacing: 0; }
 .preview-note { background: #fff7e0; border: 1px solid #e5c96b; margin-bottom: 12px; line-height: 1.5; }
 .preview-note .row { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 8px; }
 .calc-box { background: #eef6ef; border: 1px solid #9cc5a5; border-radius: 8px; padding: 10px 14px; margin-top: 12px; font-size: 15px; }
@@ -278,16 +279,19 @@ mjx-container[jax="SVG"] > svg { overflow: visible; }
 .spr-box .err, .spr-box .spr-preview { flex-basis: 100%; }
 .spr-keys { display: flex; gap: 6px; align-self: center; }
 .spr-key { width: 46px; height: 46px; border: 1.5px solid var(--line-strong); border-radius: 8px; background: #fff; font-size: 22px; font-weight: 700; }
-@media (pointer: coarse) {
-  .btn.small { min-height: 40px; }
-  .timer button { padding: 6px 14px; font-size: 13px; }
-  .topbar .dir-btn { padding: 8px 0; }
-  .qhead .mark-btn { min-height: 40px; }
-  .qhead .elim-btn { min-height: 34px; padding: 4px 10px; }
-  .strike-btn { width: 40px; height: 40px; }
+@media (pointer: coarse) {   /* fingers: 44 px where the bar has room */
+  .btn, .btn.small, .qnav-btn { min-height: 44px; }
+  a.btn { display: inline-flex; align-items: center; }
+  .field input, .field select { min-height: 44px; font-size: 16px; }
+  .who-card a.note { display: inline-block; padding: 12px 0; }
+  .timer button { min-height: 36px; padding: 6px 14px; font-size: 13px; }
+  .topbar .dir-btn { padding: 12px 0; }
+  .qhead .mark-btn, .qhead .es-btn { min-height: 44px; }
+  .qhead .elim-btn { min-height: 44px; min-width: 48px; padding: 4px 10px; }
+  .strike-btn { width: 44px; height: 44px; }
   .floating .fhead { padding: 10px 12px; }
   .floating .fhead button { min-height: 34px; padding: 4px 12px; font-size: 13px; }
-  .qcell { height: 46px; }
+  .qcell { height: 46px; min-width: 44px; }
 }
 
 /* ---------- anchor clues, hints, mixed lesson sets ---------- */
@@ -460,7 +464,7 @@ h2.all-clues { margin-top: 30px; }
 .calc-lines { display: flex; flex-wrap: wrap; gap: 6px; }
 .calc-lines code { background: #fff; border: 1px solid var(--line); border-radius: 5px; padding: 2px 8px; font-size: 14px; }
 h3 > svg:first-child { width: 20px; height: 20px; stroke: currentColor; fill: none; stroke-width: 1.6; vertical-align: -4px; margin-right: 6px; }
-@media (pointer: coarse) { .scratch-key { min-width: 42px; height: 40px; } .scratch-hide { min-height: 34px; } }
+@media (pointer: coarse) { .scratch-key { min-width: 44px; height: 44px; } .scratch-hide { min-height: 44px; } }
 @media (max-width: 900px) { .scratch { flex-basis: 280px; } }
 @media (max-width: 720px) {
   .qwrap { flex-direction: column; overflow-y: auto; }
@@ -509,6 +513,8 @@ h3 > svg:first-child { width: 20px; height: 20px; stroke: currentColor; fill: no
 .draw-review { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 16px; align-items: start; }
 .draw-review .draw-view figure svg { width: 100%; height: auto; display: block; }
 @media (max-width: 700px) { .draw-review { grid-template-columns: 1fr; } }
+@media (pointer: coarse) { .draw-tool, .draw-act, .qres { min-height: 44px; } }
+@media (max-width: 720px) { .checkin-box { flex: 1 1 100%; } }
 
 </style>
 <div id="app"></div>
@@ -6880,6 +6886,7 @@ window.SATV_CLUES = {"algebra1-unit2": {"unit": {"key": "algebra1-unit2", "title
   // with #ci=1&code=..&hour=..&name=..&v=.. (or &nr=1: school account not on the Roster). Kept for this code only,
   // for 12 hours, and cleared from the address bar at once. The Sheet re-checks name and version at Turn in.
   const CHECKIN_HOURS = 12;
+  let backFromCheckin = false;   // just back from Check in: the start card is scrolled into view
   (function readCheckin() {
     if (!CODE_MODE || !/^#ci=1(&|$)/.test(location.hash)) return;
     const q = new URLSearchParams(location.hash.slice(1)), code = String(q.get("code") || "").toUpperCase();
@@ -6889,7 +6896,7 @@ window.SATV_CLUES = {"algebra1-unit2": {"unit": {"key": "algebra1-unit2", "title
       : { code, hour: String(q.get("hour") || "").slice(0, 40), name: String(q.get("name") || "").slice(0, 80),
           v: Math.max(1, Math.floor(Number(q.get("v")) || 1)), at: Date.now() };
     if (store.checkin.name) { store.student = store.checkin.name; store.hour = store.checkin.hour; }
-    store.lastCode = code;
+    store.lastCode = code; backFromCheckin = true;
     save();
   })();
   const checkinFor = code => {
@@ -7362,23 +7369,24 @@ window.SATV_CLUES = {"algebra1-unit2": {"unit": {"key": "algebra1-unit2", "title
         <span class="row" id="sample-row">${sampleButtons()}</span></div>` : ""}
       <form class="card row" id="code-form" autocomplete="off">
         <label class="field">Test code from your teacher
-          <input id="code" value="${esc(lastCode)}" placeholder="6 characters, e.g. 3F9A2C" maxlength="12"
+          <input id="code" value="${esc(lastCode)}" placeholder="like 3F9A2C" maxlength="12"
             autocapitalize="characters" spellcheck="false" style="text-transform:uppercase;letter-spacing:2px;font-family:ui-monospace,monospace"></label>
         <button class="btn primary" type="submit">Check</button>
         <span class="note code-hint">Check your test code before you start.</span>
       </form>
-      <div id="code-card"></div>
+      <div id="code-card" aria-live="polite"></div>
       ${samples && window.SATV_PANEL ? `<details class="card teacher-card" id="teacher-card"${store.panelOpen ? " open" : ""}>
-        <summary><b>Teacher: build a test set</b> <span class="note">Choose lessons, help, timing and security, then try the set here.</span></summary>
+        <summary><b>Teacher: your tests</b> <span class="note">Make a test, change one, see its questions, then try it here.</span></summary>
         <div id="teacher-panel"></div></details>` : ""}`;
   }
   function wireCodeSection() {
     const form = $("#code-form");
     if (!form) return;
-    form.onsubmit = e => { e.preventDefault(); openCode($("#code").value); };
+    form.onsubmit = e => { e.preventDefault(); openCode($("#code").value, true); };
     wireSampleButtons();
     wireTeacherPanel();
-    if (lastCode) openCode(lastCode);
+    if (lastCode) openCode(lastCode, backFromCheckin);
+    backFromCheckin = false;
   }
   // ------------------------------------------------------------ teacher panel (classroom preview only)
   // Sets a teacher builds in the preview live in this browser (store.panelCodes, rows keyed by Codes-tab column).
@@ -7394,19 +7402,39 @@ window.SATV_CLUES = {"algebra1-unit2": {"unit": {"key": "algebra1-unit2", "title
     return cfg;
   }
   function sampleButtons() {
-    const samples = Object.values(CFG.sampleCodes || {}).map(s => [s.code, s.title, false]);
-    const saved = Object.values(store.panelCodes).map(r => [r.Code, r.Title || "(no title)", true]);
+    const samples = Object.values(CFG.sampleCodes || {}).map(s => [s.code, store.panelCodes[s.code]?.Title || s.title, false]);
+    const saved = Object.values(store.panelCodes).filter(r => !CFG.sampleCodes?.[r.Code]).map(r => [r.Code, r.Title || "(no title)", true]);
     return [...samples, ...saved].map(([c, t, mine]) => `<button class="btn${mine ? " saved-code" : ""}" type="button" data-sample="${esc(c)}"
       ${mine ? 'title="A set you built in this browser"' : ""}>${esc(c)}: ${esc(t)}</button>`).join("");
   }
   function wireSampleButtons() {
-    $$("[data-sample]").forEach(b => b.onclick = () => { $("#code").value = b.dataset.sample; openCode(b.dataset.sample); });
+    $$("[data-sample]").forEach(b => b.onclick = () => { $("#code").value = b.dataset.sample; openCode(b.dataset.sample, true); });
   }
   function wireTeacherPanel() {
     const card = $("#teacher-card"), root = $("#teacher-panel");
     if (!card || !root) return;
     let mounted = false;
-    const list = () => Object.values(store.panelCodes);
+    // The built-in samples are in the list too, as Codes-tab rows, so every test here can be edited, opened and closed.
+    const sampleRow = s => ({ Code: s.code, Title: s.title, Lessons: s.lessons, Difficulty: window.SATV_PANEL.LEVELS[s.level - 1], Questions: s.count || "",
+      Minutes: s.minutes || "", "Clues and hints": s.clues ? "All three" : "No", "After finishing": ["Nothing", "Score only", "Full review"][s.review],
+      "Same questions for everyone": s.same ? "Yes" : "No", Open: "Yes", "Exam type": s.type });
+    const samples = CFG.sampleCodes || {};
+    const list = () => [...Object.values(samples).map(s => store.panelCodes[s.code] || sampleRow(s)), ...Object.values(store.panelCodes).filter(r => !samples[r.Code])];
+    // "See the questions", shaped as panelQuestions() in turnin.gs answers it.
+    const questionsOf = async code => {
+      await mathReady;
+      const row = list().find(r => r.Code === code), cfg = window.SATV_PANEL.toLookup({ ...row, Open: "Yes", Closes: "" }, []), exam = examOf(row.Lessons);
+      const show = (q, n) => ({ id: q.id, n: String(n || ""), l: q.bankCode, d: String(q.difficulty || "M")[0], t: q.type, a: q.type === "multi" ? [].concat(q.answer).join(", ") : [].concat(q.answer ?? []).join(" or "),
+        p: mathify(q.stemHtml || "") + (q.choices?.length ? `<ol class="rs-choices">${q.choices.map(c => `<li><b>${esc(c.label)}.</b> ${mathify(c.text)}</li>`).join("")}</ol>` : ""),
+        f: q.type === "draw" ? q.figureHtml || "" : "", r: mathify(q.rubricHtml || ""), s: mathify(q.sampleHtml || "") });
+      if (exam) {
+        const vs = EXAMS.filter(b => b.exam === exam).sort((a, b) => a.version - b.version);
+        return { code, kind: "exam", count: vs[0].questions.length, groups: vs.map(v => ({ name: `Version ${v.version}`, questions: v.questions.map((q, i) => show(q, q.problem ? `${q.problem}${q.part || ""}` : i + 1)) })) };
+      }
+      const codes = expandLessons(row.Lessons), test = await loadTest(codeSetId(cfg, codes));
+      return cfg.same ? { code, kind: "same", count: test.questions.length, groups: [{ name: "", questions: test.questions.map((q, i) => show(q, i + 1)) }] }
+        : { code, kind: "pool", count: test.questions.length, groups: codes.map(bankOf).map(b => ({ name: b.lesson, questions: b.questions.map(q => show(q)) })) };
+    };
     const refresh = () => { const r = $("#sample-row"); if (r) { r.innerHTML = sampleButtons(); wireSampleButtons(); } };
     const mount = () => {
       if (mounted) return;
@@ -7418,20 +7446,25 @@ window.SATV_CLUES = {"algebra1-unit2": {"unit": {"key": "algebra1-unit2", "title
             H: b.questions.filter(q => q.difficulty === "Hard").length } })),
         hours: sampleRoster().map(r => r.hour),
         codes: list(),
+        exams: Object.fromEntries(EXAMS.filter(b => b.version === 1).map(b => [b.exam, { name: b.title.replace(/,\s*Version\s*\d+$/i, ""),
+          versions: EXAMS.filter(x => x.exam === b.exam).length, count: b.questions.length }])),
+        questions: questionsOf,
         minutesPerQuestion: CFG.minutesPerPracticeQuestion || 1.6,
         copyRow: true,
-        note: `Sets you save here stay in this browser and open with their code on this page. To use one with students,
+        note: `Tests you save here stay in this browser and open with their code on this page. To use one with students,
           press <b>Copy row for your Sheet</b> and paste it into your Sheet's Codes tab, or build it in the Sheet's own panel
-          (Amateur Exam &gt; Build a test set). This preview always shows scores right away, since it has no Sheet to grade with.`,
+          (Amateur Exam &gt; Tests). This preview always shows scores right away, since it has no Sheet to grade with.`,
         save(row, code) {
           code = code || window.SATV_PANEL.newCode([...Object.keys(CFG.sampleCodes || {}), ...Object.keys(store.panelCodes)]);
           store.panelCodes[code] = { ...row, Code: code }; save(); refresh();
           return Promise.resolve({ code, codes: list() });
         },
         setOpen(code, yes) {
-          if (store.panelCodes[code]) { store.panelCodes[code].Open = yes ? "Yes" : "No"; save(); }
+          const r = list().find(x => x.Code === code);
+          if (r) { store.panelCodes[code] = { ...r, Open: yes ? "Yes" : "No" }; save(); }
           return Promise.resolve({ codes: list() });
         },
+        removable: code => !samples[code],
         remove(code) { delete store.panelCodes[code]; save(); refresh(); return Promise.resolve({ codes: list() }); },
         tryCode(code) {
           $("#code").value = code;
@@ -7492,7 +7525,14 @@ window.SATV_CLUES = {"algebra1-unit2": {"unit": {"key": "algebra1-unit2", "title
       ${title ? `<div class="exam-title">${esc(title)}</div>` : ""}</div>`;
   }
   function showCbNote(type) { const n = $("#cb-note"); if (n) n.hidden = !isCollegeBoardType(type); }
-  async function openCode(raw) {
+  // show: the student asked for it (Check, or back from Check in), so what comes next is scrolled into view. On a phone or
+  // a Chromebook the Check in and Start buttons were below the screen.
+  async function openCode(raw, show) {
+    await openCodeCard(raw);
+    const box = $("#code-card");
+    if (show && box && box.innerHTML && box.getBoundingClientRect().bottom > innerHeight) box.scrollIntoView({ block: "start" });
+  }
+  async function openCodeCard(raw) {
     const code = String(raw || "").replace(/\s+/g, "").toUpperCase();
     const box = $("#code-card");
     if (!box) return;
@@ -7504,7 +7544,7 @@ window.SATV_CLUES = {"algebra1-unit2": {"unit": {"key": "algebra1-unit2", "title
       return;
     }
     box.innerHTML = `<p class="empty">Looking up ${esc(code)}&hellip;</p>`;
-    let cfg = CFG.sampleCodes?.[code] || savedLookup(code)
+    let cfg = savedLookup(code) || CFG.sampleCodes?.[code]   // a sample the teacher edited here opens as edited
       || (CFG.sampleCodes && !CFG.codesUrl ? { ok: false, message: "That isn't one of this preview's sample codes or your saved sets." } : null);
     if (!cfg) try {
       const ctl = new AbortController(), timer = setTimeout(() => ctl.abort(), 15000);
@@ -7545,7 +7585,7 @@ window.SATV_CLUES = {"algebra1-unit2": {"unit": {"key": "algebra1-unit2", "title
     lastCode = code; store.lastCode = code; save();
     const extras = [HELP_LINE[helpOf(cfg)],
       "Calculator: Graphite",
-      test.sheetGraded ? "Your score comes after you turn it in" : "",
+      test.sheetGraded ? (test.review ? "Your score comes after you turn it in" : "Your teacher shares the score later") : "",
       test.trackLeaving ? "Leaving the test is recorded" : "",
       cfg.closes ? `Closes ${esc(new Date(cfg.closes).toLocaleString([], { dateStyle: "medium", timeStyle: "short" }))}` : ""].filter(Boolean);
     showCbNote(test.examType);
@@ -7553,7 +7593,7 @@ window.SATV_CLUES = {"algebra1-unit2": {"unit": {"key": "algebra1-unit2", "title
       <div class="card row who-card">${cfg.checkin ? checkinFields(code) : whoFields(cfg.roster)}</div>
       <div class="card row code-card" style="justify-content:space-between">
       <div><span class="note">${test.questions.length} questions &middot; ${test.minutes} minutes &middot; ${extras.join(" &middot; ")}</span></div>
-      <button class="btn gold" id="code-start">Start</button></div>`;
+      <button class="btn${cfg.checkin && !checkinFor(code) ? "" : " gold"}" id="code-start">Start</button></div>`;
     const who = cfg.checkin ? checkinFor(code) || false : null;
     wireWho(cfg.checkin ? null : cfg.roster, who);
     $("#code-start").onclick = () => start(id, null, cfg.checkin ? null : cfg.roster, who);
@@ -8511,11 +8551,20 @@ window.SATV_CLUES = {"algebra1-unit2": {"unit": {"key": "algebra1-unit2", "title
     }
     const answered = q => a.answers[q.id] !== undefined && a.answers[q.id] !== "";
 
+    // The question list closes when the student moves on, presses Esc or presses anywhere else, so it never covers the answers.
+    const closeNav = () => { if (state.navOpen) { state.navOpen = false; paintNav(); } };
+    const navKey = e => { if (e.key === "Escape" && state.navOpen) { closeNav(); $("#qnav-btn")?.focus(); } };
+    const navAway = e => { if (state.navOpen && !e.target.closest?.("#qnav-pop, #qnav-btn")) closeNav(); };
+    document.addEventListener("keydown", navKey);
+    document.addEventListener("pointerdown", navAway);
+    cleanup.push(() => { document.removeEventListener("keydown", navKey); document.removeEventListener("pointerdown", navAway); });
     function goBack() {
+      closeNav();
       if (a.onReview[a.phase]) { a.onReview[a.phase] = false; persist(); renderQuestion(); return; }
       if (a.qIdx[a.phase] > 0) { a.qIdx[a.phase]--; persist(); renderQuestion(); }
     }
     function goNext() {
+      closeNav();
       if (a.onReview[a.phase]) return confirmSubmit();
       const list = qs();
       if (a.qIdx[a.phase] < list.length - 1) { a.qIdx[a.phase]++; persist(); renderQuestion(); }
@@ -8855,7 +8904,7 @@ window.SATV_CLUES = {"algebra1-unit2": {"unit": {"key": "algebra1-unit2", "title
   function sheetResults(a, test) {
     const list = test.questions;
     const done = list.filter(q => a.answers[q.id] !== undefined && a.answers[q.id] !== "").length;
-    a.summary = { raw: a.sentAt ? "Turned in: your teacher's Sheet scores it" : "Finished: turn in to get your score" };
+    a.summary = { raw: a.sentAt ? "Turned in: your teacher's Sheet scores it" : test.review ? "Finished: turn in to get your score" : "Finished: not turned in yet" };
     save();
     document.title = "Finished | Amateur Exam";
     app.innerHTML = `<div class="results">
@@ -8865,7 +8914,7 @@ window.SATV_CLUES = {"algebra1-unit2": {"unit": {"key": "algebra1-unit2", "title
       ${canTurnIn(a) ? `<div class="card turnin ${a.sentAt ? "sent" : ""}"><div>
           <b>${a.sentAt ? "Turned in" : "Turn in your test"}</b><br>
           <span class="note">${a.sentAt ? `Sent ${esc(new Date(a.sentAt).toLocaleString())}. If the new tab didn't say “Turned in,” send it again.`
-            : "A new tab opens, says “Turned in,” and shows your score."}</span></div>
+            : `A new tab opens and should say “Turned in.”${test.review ? " It shows your score." : ""}`}</span></div>
           <button class="btn ${a.sentAt ? "" : "gold"}" id="turnin-btn">${a.sentAt ? "Send again" : "Turn in"}</button></div>` : ""}
       <div class="card"><p style="margin:0">You answered ${done} of ${list.length} questions. Your teacher's Sheet scores this test,
         so this page doesn't hold the answers. ${test.review === 0 ? "Your teacher will share how you did."
