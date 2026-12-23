@@ -51,6 +51,7 @@ button { font: inherit; color: inherit; cursor: pointer; }
 .exam-head .exam-title { margin-top: 10px; font-size: 16px; color: var(--ink); }
 .exam-card .exam-credit { margin: 8px 0 0; text-align: center; }
 .who-card { margin-bottom: 12px; }
+.home .who-card .note { margin: 0; }
 .checkin-box { flex: 1; min-width: 220px; }
 .cb-note { text-align: center; margin-top: 22px; }
 .settings-btn { margin-left: auto; }
@@ -430,6 +431,7 @@ h2.all-clues { margin-top: 30px; }
 
 /* classroom edition: turning in results */
 .turnin { display: flex; justify-content: space-between; align-items: center; gap: 16px; margin: 16px 0; border-left: 5px solid var(--gold); background: #fff8e6; }
+.turnin .btn { flex: none; white-space: nowrap; }
 .turnin.sent { border-left-color: #2e8b57; background: #f0f8f3; }
 .turnin .note { margin-top: 4px; display: inline-block; }
 .tag.warn { background: #fdecc8; color: #7a5200; }
@@ -514,7 +516,7 @@ h3 > svg:first-child { width: 20px; height: 20px; stroke: currentColor; fill: no
 .draw-review .draw-view figure svg { width: 100%; height: auto; display: block; }
 @media (max-width: 700px) { .draw-review { grid-template-columns: 1fr; } }
 @media (pointer: coarse) { .draw-tool, .draw-act, .qres { min-height: 44px; } }
-@media (max-width: 720px) { .checkin-box { flex: 1 1 100%; } }
+@media (max-width: 720px) { .checkin-box { flex: 0 0 auto; } }
 
 </style>
 <div id="app"></div>
@@ -7965,7 +7967,7 @@ window.SATV_CLUES = {"algebra1-unit2": {"unit": {"key": "algebra1-unit2", "title
       btn.textContent = state.timerHidden ? "Show" : "Hide";
       if (warn && !a.warned?.[a.phase]) {
         a.warned = a.warned || {}; a.warned[a.phase] = true; state.timerHidden = false;
-        toast(`${CFG.warnAtMinutes} minutes left in this module.`);
+        toast(`${CFG.warnAtMinutes} minutes left${a.kind === "bank" ? "" : " in this module"}.`);
       }
     }
     timer = setInterval(() => {
@@ -7976,7 +7978,7 @@ window.SATV_CLUES = {"algebra1-unit2": {"unit": {"key": "algebra1-unit2", "title
       else paintClock();
       if (a.timeLeft[a.phase] <= 0) {
         if (phase().kind === "break") nextPhase();
-        else { toast("Time's up. Your answers for this module were saved."); nextPhase(); }
+        else { toast(`Time's up. Your answers${a.kind === "bank" ? "" : " for this module"} were saved.`); timeUpFor = a.id; nextPhase(); }
       }
     }, 1000);
     const onUnload = () => { a.lastSeen = Date.now(); persist(); };
@@ -8934,9 +8936,10 @@ window.SATV_CLUES = {"algebra1-unit2": {"unit": {"key": "algebra1-unit2", "title
 
   // Classroom: a finished test must be turned in, as the SAT submits at the end. The page can't send it by itself
   // (a new tab needs the student's click), so this stays on screen until they do.
+  let timeUpFor = "";   // the attempt whose time ran out in this tab: its Turn in box says so
   function mustTurnIn(a, test) {
     if (!CODE_MODE || !canTurnIn(a) || a.sentAt) return;
-    modal(`<h2>Turn in your test</h2><p>Your test is finished. Turn it in now so your teacher gets it.
+    modal(`<h2>${timeUpFor === a.id ? "Time's up" : "Turn in your test"}</h2><p>${timeUpFor === a.id ? "Your answers were saved." : "Your test is finished."} Turn it in now so your teacher gets it.
       A new tab opens and should say “Turned in.”</p>`,
       [{ label: "Turn in", primary: true, action: () => turnIn(a, test, () => results(a.id)) }]);
   }
