@@ -498,8 +498,15 @@ h3 > svg:first-child { width: 20px; height: 20px; stroke: currentColor; fill: no
 .qprob { margin-left: 10px; font-size: 14px; color: var(--ink-soft); }
 .es-btn { border: 1px solid var(--line, #c9ced8); background: #fff; border-radius: 999px; padding: 4px 12px; font-size: 14px; cursor: pointer; }
 .es-btn.on { background: var(--select-bg); border-color: var(--select); font-weight: 600; }
-.stem-es { margin-top: 10px; padding-top: 10px; border-top: 1px dashed #c9ced8; color: #2f3a4d; font-style: italic; }
-.choice-es { display: block; margin-top: 4px; font-size: 0.92em; color: #2f3a4d; font-style: italic; }
+.stem-es { margin-top: 10px; padding-top: 10px; border-top: 1px dashed #c9ced8; color: #2f3a4d; }
+.choice-es { display: block; margin-top: 4px; font-size: 0.92em; color: #2f3a4d; }
+/* English | Español: start screen and test bar (docs/PLAN-spanish.md) */
+.lang-pick { display: inline-flex; align-self: center; border: 1px solid var(--line-strong); border-radius: 999px; overflow: hidden; flex: none; }
+.lang-pick button { border: 0; background: none; color: var(--ink); font: inherit; font-size: 13px; padding: 6px 12px; cursor: pointer; white-space: nowrap; }
+.lang-pick button[aria-pressed="true"] { background: var(--ink); color: #fff; font-weight: 600; }
+.brand { flex-wrap: wrap; }
+@media (pointer: coarse) { .lang-pick button { min-height: 44px; } }
+@media (max-width: 720px) { .topbar .lang-pick button { padding: 6px 8px; font-size: 12px; } .topbar .lang-pick button[aria-pressed="true"] { display: none; } }
 .short-box textarea { width: 100%; min-height: 220px; font: 17px/1.5 inherit; font-family: inherit; padding: 10px 12px; border: 1.5px solid #8b93a5; border-radius: 8px; resize: vertical; box-sizing: border-box; }
 .short-box textarea:focus { outline: 3px solid var(--select-bg); border-color: var(--select); }
 .short-review { white-space: pre-wrap; border: 1px solid #c9ced8; border-radius: 8px; padding: 10px 12px; background: #f7f8fa; }
@@ -522,7 +529,7 @@ h3 > svg:first-child { width: 20px; height: 20px; stroke: currentColor; fill: no
 .draw-review .draw-view figure svg { width: 100%; height: auto; display: block; }
 @media (max-width: 700px) { .draw-review { grid-template-columns: 1fr; } }
 @media (pointer: coarse) { .draw-tool, .draw-act, .qres { min-height: 44px; } }
-@media (max-width: 720px) { .checkin-box { flex: 0 0 auto; } }
+@media (max-width: 720px) { .checkin-box { flex: 0 0 auto; max-width: 100%; } }
 .sees-note { margin: 6px 0 0; }
 
 </style>
@@ -568,9 +575,355 @@ window.SATV_CONFIG = {
   warnAtMinutes: 5,
 };
 
-Object.assign(window.SATV_CONFIG, { noDownloads: true, edition: "class", resultsUrl: "https://script.google.com/a/macros/eps.k12.mi.us/s/AKfycbz8an-okrkFt4M8MdG4JWdjs-pgCNt5I4bTZ_VmHJUuoLub9-ThsmSZ2b87_pdYshqaOA/exec", codesUrl: "https://script.google.com/macros/s/AKfycbz_EeGkIFkYWm7c_qtS3KKAMd8FP211Z5GFe7wAhfCRFXQzG8Z-p4jq0sV1pp8ni2eR4A/exec" });
+Object.assign(window.SATV_CONFIG, { noDownloads: true, edition: "class", resultsUrl: "https://script.google.com/a/macros/eps.k12.mi.us/s/AKfycbz8an-okrkFt4M8MdG4JWdjs-pgCNt5I4bTZ_VmHJUuoLub9-ThsmSZ2b87_pdYshqaOA/exec", codesUrl: "https://script.google.com/macros/s/AKfycbz_EeGkIFkYWm7c_qtS3KKAMd8FP211Z5GFe7wAhfCRFXQzG8Z-p4jq0sV1pp8ni2eR4A/exec", spanish: true });
 window.SATV_MANIFEST = [];
 window.SATV_PUBLISHED = "2026-12-24";</script>
+<script>// Spanish for the student pages (docs/PLAN-spanish.md): English text to Spanish. Used by app.js (tr) and, inside key.gs, by
+// the code lookup, Check in and Turn in of classroom/turnin.gs. {n} and the like are blanks. A ##word after an English text
+// tells apart two uses of the same English word; it is never shown. tools/build_web.py fails when a text has no Spanish here.
+// Plain school Spanish, tú, "maestro o maestra". A teacher's own texts (titles, clue cards, questions) are not in this list.
+(function () {
+  const ES = {
+    "Watch out:": "¡Cuidado!",
+    "linked clue": "pista relacionada",
+    "Follow the thread:": "Sigue el hilo:",
+    "Need to go further back?": "¿Necesitas repasar algo anterior?",
+    "Back": "Atrás",
+    "Your trail": "Tu recorrido",
+    "From {course}": "De {course}",
+    "{n} lessons": "{n} lecciones",
+    "{n} questions": "{n} preguntas",
+    "{n} easy": "{n} fáciles",
+    "{n} medium": "{n} intermedias",
+    "{n} hard": "{n} difíciles",
+    "Some lessons in this mixed set aren't available here.": "Algunas lecciones de esta práctica no están disponibles aquí.",
+    "Settings": "Ajustes",
+    "About": "Acerca de",
+    "Published:": "Publicado:",
+    "Not affiliated with or endorsed by College Board. SAT and PSAT/NMSQT are registered trademarks of College Board.": "Sin afiliación con College Board ni respaldo de College Board. SAT y PSAT/NMSQT son marcas registradas de College Board.",
+    "Close": "Cerrar",
+    "How to take a test": "Cómo tomar una prueba",
+    "Type the <b>test code</b> your teacher gave you and press <b>Check</b>.": "Escribe el <b>código de la prueba</b> que te dio tu maestro o maestra y presiona <b>Buscar</b>.",
+    "Press <b>Check in</b> and sign in with your school account (or, if the page asks, choose your <b>class hour</b> and <b>name</b>). If your name isn't right, tell your teacher.": "Presiona <b>Registrarme</b> e inicia sesión con tu cuenta de la escuela (o, si la página lo pide, elige tu <b>hora de clase</b> y tu <b>nombre</b>). Si tu nombre no es correcto, avisa a tu maestro o maestra.",
+    "Make sure it's the right test (title, number of questions, time), then press <b>Start</b>. The timer starts then.": "Asegúrate de que sea la prueba correcta (título, número de preguntas, tiempo) y presiona <b>Empezar</b>. El reloj empieza en ese momento.",
+    "Stay on this tab until you turn it in. Leaving the test may be recorded.": "Quédate en esta pestaña hasta que entregues la prueba. Puede quedar registrado si sales de ella.",
+    "When you finish, press <b>Turn in</b> and check that the new tab says “Turned in.”": "Cuando termines, presiona <b>Entregar</b> y revisa que la pestaña nueva diga “Entregado”.",
+    "Your results": "Tus resultados",
+    "Date": "Fecha",
+    "Student": "Estudiante",
+    "Test": "Prueba",
+    "Score": "Puntaje",
+    "(hour {h})": "(hora {h})",
+    "In progress": "En curso",
+    "Turned in": "Entregado",
+    "Not turned in": "Sin entregar",
+    "Review": "Revisar",
+    "Resume": "Continuar",
+    "Delete": "Borrar",
+    "Finished tests will appear here.": "Aquí aparecerán las pruebas terminadas.",
+    "Your answers and results are saved only in this browser.": "Tus respuestas y resultados se guardan solo en este navegador.",
+    "The lesson practice sets are original questions based on Illustrative Mathematics, licensed under CC BY-NC 4.0; free to use for noncommercial classroom practice.": "Las prácticas de cada lección son preguntas originales basadas en Illustrative Mathematics, con licencia CC BY-NC 4.0; se pueden usar gratis para práctica en clase sin fines comerciales.",
+    "Delete this result?": "¿Borrar este resultado?",
+    "This can't be undone.": "No se puede deshacer.",
+    "Cancel": "Cancelar",
+    "Test code": "Código de la prueba",
+    "This page isn't set up for test codes yet. Ask your teacher.": "Esta página todavía no está lista para códigos. Pregunta a tu maestro o maestra.",
+    "Test code from your teacher": "Código que te dio tu maestro o maestra",
+    "like 3F9A2C": "como 3F9A2C",
+    "Check": "Buscar",
+    "Check your test code before you start.": "Busca tu código antes de empezar.",
+    "{name} isn't a lesson on this page.": "{name} no es una lección de esta página.",
+    "The code doesn't list any lessons.": "El código no tiene ninguna lección.",
+    "No clues or hints": "Sin pistas ni sugerencias",
+    "Clues available (no Say it simply or hints)": "Con pistas (sin “Más sencillo” ni sugerencias)",
+    "Clues and Say it simply available (no hints)": "Con pistas y “Más sencillo” (sin sugerencias)",
+    "Clues, Say it simply and hints available": "Con pistas, “Más sencillo” y sugerencias",
+    "The {key} pretest isn't on this page.": "La prueba previa {key} no está en esta página.",
+    "The {key} exam isn't on this page.": "El examen {key} no está en esta página.",
+    "SAT simulation": "Simulacro del SAT",
+    "PSAT/NMSQT simulation": "Simulacro del PSAT/NMSQT",
+    "PSAT 8/9 simulation": "Simulacro del PSAT 8/9",
+    "PSAT 10 simulation": "Simulacro del PSAT 10",
+    "Unit exam": "Examen de la unidad",
+    "Multi-lesson quiz": "Prueba corta de varias lecciones",
+    "Lesson quiz": "Prueba corta de la lección",
+    "Pretest": "Prueba previa",
+    "Test codes are 6 characters, using the digits 0-9 and the letters A-F. Check it with your teacher.": "Los códigos tienen 6 caracteres: números del 0 al 9 y letras de la A a la F. Revísalo con tu maestro o maestra.",
+    "Looking up {code}…": "Buscando {code}…",
+    "That isn't one of this preview's sample codes or your saved sets.": "Ese no es uno de los códigos de muestra de esta vista previa ni de tus pruebas guardadas.",
+    "Couldn't reach your teacher's list of codes. Check your internet connection and try again.": "No se pudo abrir la lista de códigos de tu maestro o maestra. Revisa tu conexión a internet e inténtalo de nuevo.",
+    "That code wasn't found. Check it with your teacher.": "No se encontró ese código. Revísalo con tu maestro o maestra.",
+    "This code has a problem: {why} Tell your teacher.": "Este código tiene un problema: {why} Avisa a tu maestro o maestra.",
+    "Calculator: Graphite": "Calculadora: Graphite",
+    "Your score comes after you turn it in": "Verás tu puntaje después de entregar",
+    "Your teacher shares the score later": "Tu maestro o maestra te dará el puntaje después",
+    "Leaving the test is recorded": "Queda registrado si sales de la prueba",
+    "Your answers are saved to your teacher's Sheet as you work": "Tus respuestas se guardan en la hoja de tu maestro o maestra mientras trabajas",
+    "Closes {when}": "Cierra: {when}",
+    "{n} minutes": "{n} minutos",
+    "Start": "Empezar",
+    "Check in again": "Registrarme otra vez",
+    "Check in first.": "Regístrate primero.",
+    "Your teacher's class list needs your school sign-in. Choose Check in, then Continue to come back here.": "Para la lista de la clase necesitas iniciar sesión con tu cuenta de la escuela. Elige Registrarme y luego Continuar para volver aquí.",
+    "Check in": "Registrarme",
+    "Your school account isn't on your teacher's list: type your name, and tell your teacher.": "Tu cuenta de la escuela no está en la lista de la clase: escribe tu nombre y avisa a tu maestro o maestra.",
+    "Checked in:": "Registro hecho:",
+    "Hour {h}": "Hora {h}",
+    "Not you?": "¿No eres tú?",
+    "Your first and last name": "Tu nombre y apellido",
+    "First and last name": "Nombre y apellido",
+    "Class hour": "Hora de clase",
+    "Choose your hour": "Elige tu hora",
+    "Your name": "Tu nombre",
+    "Name not listed? Tell your teacher.": "¿No está tu nombre? Avisa a tu maestro o maestra.",
+    "Choose your name": "Elige tu nombre",
+    "Choose your hour first": "Primero elige tu hora",
+    "OK": "OK",
+    "Check in first": "Regístrate primero",
+    "Choose Check in and sign in with your school account, then choose Continue and Start.": "Elige Registrarme e inicia sesión con tu cuenta de la escuela; luego elige Continuar y Empezar.",
+    "Choose your class hour, then your name.": "Elige tu hora de clase y luego tu nombre.",
+    "Choose your name from the list. If it isn't there, tell your teacher.": "Elige tu nombre de la lista. Si no está, avisa a tu maestro o maestra.",
+    "Add your name": "Escribe tu nombre",
+    "Type your name first, so your results are labeled.": "Escribe tu nombre primero, para que tus resultados lo lleven.",
+    "Something went wrong": "Algo salió mal",
+    "Directions": "Instrucciones",
+    "Hide": "Ocultar",
+    "Calculator": "Calculadora",
+    "Reference": "Fórmulas",
+    "Next": "Siguiente",
+    "Show": "Mostrar",
+    "{n} minutes left.": "Quedan {n} minutos.",
+    "Time's up. Your answers were saved.": "Se acabó el tiempo. Tus respuestas se guardaron.",
+    "You left the test": "Saliste de la prueba",
+    "Your teacher can see each time you leave the test and for how long (1 time so far).": "Tu maestro o maestra puede ver cada vez que sales de la prueba y por cuánto tiempo (1 vez hasta ahora).",
+    "Your teacher can see each time you leave the test and for how long ({n} times so far).": "Tu maestro o maestra puede ver cada vez que sales de la prueba y por cuánto tiempo ({n} veces hasta ahora).",
+    "Stay on this tab until you turn it in.": "Quédate en esta pestaña hasta que la entregues.",
+    "Back to the test": "Volver a la prueba",
+    "You closed the test and opened it again.": "Cerraste la prueba y la volviste a abrir.",
+    "You switched to another tab or window.": "Cambiaste a otra pestaña o ventana.",
+    "These questions cover a range of math skills. You may use the calculator on every question.": "Estas preguntas abarcan varias destrezas de matemáticas. Puedes usar la calculadora en todas las preguntas.",
+    "<b>Unless a question says otherwise:</b> all variables and expressions represent real numbers; figures are drawn to scale; all figures lie in a plane; and the domain of a function <i>f</i> is the set of all real numbers <i>x</i> for which <i>f</i>(<i>x</i>) is a real number.": "<b>A menos que una pregunta diga otra cosa:</b> todas las variables y expresiones representan números reales; las figuras están dibujadas a escala; todas las figuras están en un plano; y el dominio de una función <i>f</i> es el conjunto de todos los números reales <i>x</i> para los que <i>f</i>(<i>x</i>) es un número real.",
+    "For multiple-choice questions, choose the one best answer. For student-produced response questions, type your answer in the box. Directions for entering answers appear beside those questions.": "En las preguntas de opción múltiple, elige la mejor respuesta. En las preguntas sin opciones, escribe tu respuesta en el cuadro. Al lado de esas preguntas están las instrucciones para escribir respuestas.",
+    "Time for this practice set: {n} minutes.": "Tiempo para esta prueba: {n} minutos.",
+    "Use <b>Back</b> and <b>Next</b> to move between questions, or open the question list at the bottom of the screen.": "Usa <b>Atrás</b> y <b>Siguiente</b> para pasar de una pregunta a otra, o abre la lista de preguntas en la parte de abajo de la pantalla.",
+    "Question {n} of {m}": "Pregunta {n} de {m}",
+    "Mark for Review": "Marcar para revisar",
+    "Show the question in Spanish too": "Mostrar la pregunta también en español",
+    "Cross out answer choices": "Tachar opciones",
+    "Fraction: type the top, /, then the bottom": "Fracción: escribe el numerador, / y luego el denominador",
+    "Squared": "Al cuadrado",
+    "Power": "Potencia",
+    "Square root": "Raíz cuadrada",
+    "Absolute value": "Valor absoluto",
+    "Pi": "Pi",
+    "Less than or equal to": "Menor o igual que",
+    "Greater than or equal to": "Mayor o igual que",
+    "Not equal to": "Diferente de",
+    "Scratch pad": "Borrador",
+    "Open the scratch pad": "Abrir el borrador",
+    "Hide the scratch pad": "Ocultar el borrador",
+    "(types {keys})": "(escribe {keys})",
+    "Scratch work for this question": "Trabajo para esta pregunta",
+    "Write your key steps here, including what you did on the calculator.&#10;Type math as in the calculator: x^2, sqrt(x), 3/4, <=": "Escribe aquí tus pasos importantes, también lo que hiciste en la calculadora.&#10;Escribe las matemáticas como en la calculadora: x^2, sqrt(x), 3/4, <=",
+    "Clues": "Pistas",
+    "Anchor clues for this question": "Pistas clave para esta pregunta",
+    "Say it simply": "Más sencillo",
+    "The same idea in everyday words": "La misma idea en palabras de todos los días",
+    "Hint": "Sugerencia",
+    "Hint for this question": "Sugerencia para esta pregunta",
+    "Said simply": "Dicho más sencillo",
+    "Select all that apply.": "Selecciona todas las respuestas correctas.",
+    "Cross out": "Tachar",
+    "Undo": "Deshacer",
+    "Type your answer and explain your reasoning.": "Escribe tu respuesta y explica tu razonamiento.",
+    "Your answer": "Tu respuesta",
+    "{n} characters left": "Quedan {n} caracteres",
+    "Point": "Punto",
+    "Line": "Recta",
+    "Pen": "Lápiz",
+    "Drawing tools": "Herramientas de dibujo",
+    "Clear": "Borrar todo",
+    "Notes (optional):": "Notas (opcional):",
+    "Notes": "Notas",
+    "Tap a grid point to put a point there.": "Toca un punto de la cuadrícula para marcarlo.",
+    "Now tap a second grid point: the line goes through both.": "Ahora toca otro punto de la cuadrícula: la recta pasa por los dos.",
+    "Tap a grid point, then a second one: the line goes through both.": "Toca un punto de la cuadrícula y luego otro: la recta pasa por los dos.",
+    "Drag to draw freely.": "Arrastra para dibujar a mano.",
+    "The drawing is full. Undo or Clear to draw more.": "Ya no cabe más en el dibujo. Usa Deshacer o Borrar todo para seguir dibujando.",
+    "Cleared. Undo brings the drawing back.": "Dibujo borrado. Deshacer lo trae de vuelta.",
+    "Make negative": "Hacer negativo",
+    "Fraction bar": "Barra de fracción",
+    "Decimal point": "Punto decimal",
+    "Answer preview:": "Así se lee tu respuesta:",
+    "Use only digits, a decimal point, a fraction bar (/), and a negative sign.": "Usa solo números, un punto decimal, una barra de fracción (/) y un signo negativo.",
+    "Too many characters (limit 5).": "Demasiados caracteres (máximo 5).",
+    "Too many characters (limit 6).": "Demasiados caracteres (máximo 6).",
+    "That isn't a single number.": "Eso no es un solo número.",
+    "Don't mix a decimal point and a fraction bar.": "No combines un punto decimal con una barra de fracción.",
+    "That isn't a number.": "Eso no es un número.",
+    "{title} Questions": "{title}: preguntas",
+    "Current": "Actual",
+    "Unanswered": "Sin contestar",
+    "For Review": "Para revisar",
+    "Go to Review Page": "Ir a la página de repaso",
+    "Review##page": "Repaso",
+    "Submit module": "Terminar",
+    "Check your work": "Revisa tu trabajo",
+    "Until time runs out, you can go back to any question in this module. When you're ready, choose <b>Submit module</b>. You can't return to this module after you submit it.": "Hasta que se acabe el tiempo, puedes volver a cualquier pregunta. Cuando estés listo o lista, elige <b>Terminar</b>. Después ya no podrás volver a las preguntas.",
+    "{n} answered": "Contestadas: {n}",
+    "{n} unanswered": "Sin contestar: {n}",
+    "{n} marked for review": "Para revisar: {n}",
+    "Submit this module?": "¿Terminar la prueba?",
+    "You have <b>{n}</b> unanswered questions.": "Tienes <b>{n}</b> preguntas sin contestar.",
+    "You have <b>1</b> unanswered question.": "Tienes <b>1</b> pregunta sin contestar.",
+    "After you submit, you can't come back to this module.": "Después de terminar, ya no podrás volver a las preguntas.",
+    "Keep working": "Seguir trabajando",
+    "The calculator couldn't load on this page.": "La calculadora no se pudo abrir en esta página.",
+    "Expand": "Agrandar",
+    "Shrink": "Achicar",
+    "Special right triangle": "Triángulo rectángulo especial",
+    "A circle has 360 degrees of arc.": "Un círculo tiene 360 grados de arco.",
+    "A circle has 2&pi; radians of arc.": "Un círculo tiene 2&pi; radianes de arco.",
+    "The angles of a triangle add up to 180 degrees.": "Los ángulos de un triángulo suman 180 grados.",
+    "Entering your answer": "Cómo escribir tu respuesta",
+    "If you find more than one correct answer, enter only one.": "Si encuentras más de una respuesta correcta, escribe solo una.",
+    "You can enter up to 5 characters for a positive answer and up to 6 characters (including the negative sign) for a negative answer.": "Puedes escribir hasta 5 caracteres para una respuesta positiva y hasta 6 (con el signo negativo) para una respuesta negativa.",
+    "If your answer is a fraction that doesn't fit, enter its decimal form instead.": "Si tu respuesta es una fracción que no cabe, escríbela como decimal.",
+    "If your answer is a decimal that doesn't fit, cut it off or round it at the fourth digit.": "Si tu respuesta es un decimal que no cabe, córtalo o redondéalo en el cuarto dígito.",
+    "Write a mixed number such as 3&frac12; as an improper fraction (7/2) or a decimal (3.5).": "Escribe un número mixto como 3&frac12; como fracción impropia (7/2) o como decimal (3.5).",
+    "Don't enter symbols such as a percent sign, comma, or dollar sign.": "No escribas símbolos como el de porcentaje, la coma o el de dólar.",
+    "Answer": "Respuesta",
+    "Acceptable ways to enter it": "Formas aceptadas de escribirla",
+    "Not accepted": "No se acepta",
+    "Problem {n}, part {p}": "Problema {n}, parte {p}",
+    "Problem {n}": "Problema {n}",
+    "{n} correct": "{n} correctas",
+    "Finished": "Terminada",
+    "Turned in: your teacher's Sheet scores it": "Entregado: la hoja de tu maestro o maestra lo califica",
+    "Finished: turn in to get your score": "Terminada: entrégala para ver tu puntaje",
+    "Finished: not turned in yet": "Terminada: todavía sin entregar",
+    "Results": "Resultados",
+    "By lesson": "Por lección",
+    "Lesson": "Lección",
+    "Correct": "Correctas",
+    "Help opened": "Ayuda abierta",
+    "By anchor clue": "Por pista clave",
+    "Anchor clue": "Pista clave",
+    "A question that uses two clues counts under both.": "Una pregunta que usa dos pistas cuenta en las dos.",
+    "Back to home": "Volver al inicio",
+    "Turn in your results": "Entrega tus resultados",
+    "Turn in your test": "Entrega tu prueba",
+    "Saved {when}. Your teacher has your answers.": "Guardado: {when}. Tu maestro o maestra tiene tus respuestas.",
+    "Sent {when}. If the new tab didn't say “Turned in,” send it again.": "Enviado: {when}. Si la pestaña nueva no decía “Entregado”, envíalo otra vez.",
+    "Your teacher gets your score and answers. A new tab opens and should say “Turned in.”": "Tu maestro o maestra recibe tu puntaje y tus respuestas. Se abre una pestaña nueva y debe decir “Entregado”.",
+    "A new tab opens and should say “Turned in.”": "Se abre una pestaña nueva y debe decir “Entregado”.",
+    "It shows your score.": "Ahí ves tu puntaje.",
+    "Send again": "Enviar otra vez",
+    "Turn in": "Entregar",
+    "See your score": "Ver tu puntaje",
+    "You finished this set. Your teacher will share how you did.": "Terminaste esta prueba. Tu maestro o maestra te dirá cómo te fue.",
+    "Questions correct": "Preguntas correctas",
+    "Clues opened on {c} &middot; hint on {h} &middot; said simply on {p} question": "Preguntas con pistas: {c} &middot; con sugerencia: {h} &middot; con “Más sencillo”: {p}",
+    "Clues opened on {c} &middot; hint on {h} &middot; said simply on {p} questions": "Preguntas con pistas: {c} &middot; con sugerencia: {h} &middot; con “Más sencillo”: {p}",
+    "went back to earlier clues on {n}": "volviste a pistas anteriores en {n}",
+    "Questions": "Preguntas",
+    "Question {n}": "Pregunta {n}",
+    "(help opened)": "(ayuda abierta)",
+    "Skills": "Destrezas",
+    "Domain": "Área",
+    "Skill": "Destreza",
+    "Green is correct, red is incorrect, grey is unanswered.": "Verde es correcta, rojo es incorrecta, gris es sin contestar.",
+    "Orange is partly correct; purple is scored by your teacher.": "Anaranjado es correcta en parte; morado la califica tu maestro o maestra.",
+    "A gold dot means the clues, the hint or the simple version was opened.": "Un punto dorado significa que abriste las pistas, la sugerencia o la versión más sencilla.",
+    "Select a question to see the answer and explanation.": "Elige una pregunta para ver la respuesta y la explicación.",
+    "Your teacher will go over the answers.": "Tu maestro o maestra repasará las respuestas.",
+    "You answered {n} of {m} questions. Your teacher's Sheet scores this test, so this page doesn't hold the answers.": "Contestaste {n} de {m} preguntas. La hoja de tu maestro o maestra califica esta prueba, así que esta página no tiene las respuestas.",
+    "Your teacher will share how you did.": "Tu maestro o maestra te dirá cómo te fue.",
+    "Choose See your score: it opens in a new tab.": "Elige Ver tu puntaje: se abre en una pestaña nueva.",
+    "Your score appears in the tab that opens when you turn it in.": "Tu puntaje aparece en la pestaña que se abre cuando entregas.",
+    "Your score and each question's answer appear in the tab that opens when you turn it in.": "Tu puntaje y la respuesta de cada pregunta aparecen en la pestaña que se abre cuando entregas.",
+    "Blue is answered, grey is unanswered.": "Azul es contestada, gris es sin contestar.",
+    "Time's up": "Se acabó el tiempo",
+    "Your answers were saved.": "Tus respuestas se guardaron.",
+    "Your test is finished.": "Terminaste tu prueba.",
+    "Turn it in now so your teacher gets it. A new tab opens and should say “Turned in.”": "Entrégala ahora para que tu maestro o maestra la reciba. Se abre una pestaña nueva y debe decir “Entregado”.",
+    "Saving <b>{name}</b>'s answers…": "Guardando las respuestas de <b>{name}</b>…",
+    "Your test is finished": "Terminaste tu prueba",
+    "Keep this page open until it says “Saved.” It keeps trying by itself.": "Deja esta página abierta hasta que diga “Guardado”. Sigue intentando sola.",
+    "Raise your hand and keep this page open": "Levanta la mano y deja esta página abierta",
+    "Your answers are safe on this computer, but your teacher's Sheet hasn't confirmed them yet. This page keeps trying. Your teacher may ask you to choose Turn in: a new tab opens and should say “Turned in.”": "Tus respuestas están seguras en esta computadora, pero la hoja de tu maestro o maestra todavía no las confirma. Esta página sigue intentando. Tu maestro o maestra puede pedirte que elijas Entregar: se abre una pestaña nueva y debe decir “Entregado”.",
+    "It said Turned in": "Decía Entregado",
+    "Turn in again": "Entregar otra vez",
+    "Saved": "Guardado",
+    "Your teacher has your answers, {name}. You can close this page.": "Tu maestro o maestra tiene tus respuestas, {name}. Puedes cerrar esta página.",
+    "Your answers were saved. Handing in your pretest… Keep this page open until it says “Turned in.”": "Tus respuestas se guardaron. Se está entregando tu prueba previa… Deja esta página abierta hasta que diga “Entregado”.",
+    "Hand in now": "Entregar ahora",
+    "Did it say “Turned in”?": "¿Decía “Entregado”?",
+    "Time was up, so your pretest was handed in. If the page didn't say “Turned in,” send it again.": "Se acabó el tiempo y tu prueba previa se entregó. Si la página no decía “Entregado”, envíala otra vez.",
+    "A new tab opened to turn in your results. Check that it says “Turned in.”": "Se abrió una pestaña nueva para entregar tus resultados. Revisa que diga “Entregado”.",
+    "Your drawing:": "Tu dibujo:",
+    "Sample answer": "Respuesta de ejemplo",
+    "Your answer:": "Tu respuesta:",
+    "(blank)": "(en blanco)",
+    "Accepted answers:": "Respuestas aceptadas:",
+    "<b>Choice {L}</b> is incorrect.": "La opción <b>{L}</b> es incorrecta.",
+    "Calculator strategy": "Estrategia con la calculadora",
+    "the clues": "las pistas",
+    "the hint": "la sugerencia",
+    "the simple version": "la versión más sencilla",
+    "Anchor clues and hint": "Pistas clave y sugerencia",
+    "You opened {what} on this question.": "Abriste {what} en esta pregunta.",
+    "and": "y",
+    "You didn't open the clues, the hint or the simple version on this question.": "No abriste las pistas, la sugerencia ni la versión más sencilla en esta pregunta.",
+    "You went back to {what}.": "Volviste a {what}.",
+    "Your work": "Tu trabajo",
+    "No scratch work on this question.": "No hay nada en el borrador de esta pregunta.",
+    "Not answered": "Sin contestar",
+    "Your teacher scores this": "La califica tu maestro o maestra",
+    "Partly correct ({n}%)": "Correcta en parte ({n}%)",
+    "Incorrect": "Incorrecta",
+    "Correct##one": "Correcta",
+    "Explanation": "Explicación",
+    "No explanation available.": "No hay explicación.",
+    "Type the test code your teacher gave you.": "Escribe el código de la prueba que te dio tu maestro o maestra.",
+    "Test codes are 6 characters, using 0-9 and A-F. Check it with your teacher.": "Los códigos tienen 6 caracteres: números del 0 al 9 y letras de la A a la F. Revísalo con tu maestro o maestra.",
+    "There's no test code {code}. Check it with your teacher.": "No existe el código {code}. Revísalo con tu maestro o maestra.",
+    "Test code {code} is closed right now. If you should be taking it, tell your teacher.": "El código {code} está cerrado en este momento. Si te toca tomar esta prueba, avisa a tu maestro o maestra.",
+    "Test code {code} closed on {when}. If you still need to take it, tell your teacher.": "El código {code} se cerró el {when}. Si todavía necesitas tomar esta prueba, avisa a tu maestro o maestra.",
+    "Your teacher's answer key (key.gs) isn't set up yet, so tests can't open. Tell your teacher.": "Falta la clave de respuestas de tu maestro o maestra (key.gs), así que las pruebas no se pueden abrir. Avisa a tu maestro o maestra.",
+    "Sign in first": "Primero inicia sesión",
+    "Sign in to Chrome with your school Google account, then go back to Amateur Exam and choose Check in again.": "Inicia sesión en Chrome con tu cuenta de Google de la escuela; luego vuelve a Amateur Exam y elige Registrarme otra vez.",
+    "Not checked in": "Sin registrar",
+    "This link has no student page to go back to. Tell your teacher.": "Este enlace no tiene una página de estudiante a la cual volver. Avisa a tu maestro o maestra.",
+    "Continue": "Continuar",
+    "Checked in": "Registro hecho",
+    "You're checked in as <b>{name}</b>, hour {hour}, for test code {code}.": "Registro hecho como <b>{name}</b>, hora {hour}, para el código {code}.",
+    "Not on the class list": "No estás en la lista de la clase",
+    "Your school account ({email}) isn't on your teacher's class list. You can still take the test: type your name on the next page, and tell your teacher.": "Tu cuenta de la escuela ({email}) no está en la lista de la clase. De todos modos puedes tomar la prueba: escribe tu nombre en la página siguiente y avisa a tu maestro o maestra.",
+    "The results could not be read. Go back to Amateur Exam and choose Turn in again.": "No se pudieron leer los resultados. Vuelve a Amateur Exam y elige Entregar otra vez.",
+    "Sign in to Chrome with your school Google account, then go back to Amateur Exam and choose Turn in again.": "Inicia sesión en Chrome con tu cuenta de Google de la escuela; luego vuelve a Amateur Exam y elige Entregar otra vez.",
+    "Not turned in yet": "Todavía sin entregar",
+    "Too many students are turning in at once. Your answers are saved on your computer. Go back to Amateur Exam (the Back button, or its tab) and choose Send again.": "Demasiados estudiantes están entregando a la vez. Tus respuestas están guardadas en tu computadora. Vuelve a Amateur Exam (con el botón Atrás o en su pestaña) y elige Enviar otra vez.",
+    "You already turned in {title}. Only your first turn-in counts. If you need to take it again, ask your teacher.": "Ya entregaste {title}. Solo cuenta tu primera entrega. Si necesitas tomarla otra vez, pregunta a tu maestro o maestra.",
+    "Your teacher will score it.": "Tu maestro o maestra la calificará.",
+    "<b>{n} of {m} points so far.</b> Your teacher scores your 1 written answer.": "<b>{n} de {m} puntos hasta ahora.</b> Tu maestro o maestra calificará tu respuesta escrita.",
+    "<b>{n} of {m} points so far.</b> Your teacher scores your {k} written answers.": "<b>{n} de {m} puntos hasta ahora.</b> Tu maestro o maestra calificará tus {k} respuestas escritas.",
+    "<b>{n} of {m} correct.</b>": "<b>{n} de {m} correctas.</b>",
+    "Turned in as {who}": "Entregado por {who}",
+    "hour {h}": "hora {h}",
+    "(after the code closed)": "(después de que se cerró el código)",
+    "You can close this tab.": "Puedes cerrar esta pestaña.",
+    "Partly correct": "Correcta en parte",
+    "Correct answer:": "Respuesta correcta:"
+  };
+  window.SATV_T = function (lang, text, vars) {
+    const key = String(text).replace(/\s+/g, " ").trim();
+    const out = lang === "es" && ES[key] !== undefined ? ES[key] : String(text).replace(/##\w+$/, "");
+    return vars ? out.replace(/\{(\w+)\}/g, (m, k) => (vars[k] === undefined ? m : vars[k])) : out;
+  };
+  window.SATV_T.phrases = ES;
+})();
+</script>
 <script>// Grading for multiple-choice, select-all (multi) and student-produced response (SPR) answers; typed short
 // answers (short) are scored by the teacher.
 // SPR rules follow the SAT's published entry rules: up to 5 characters for a positive
@@ -9355,6 +9708,30 @@ window.SATV_CLUES = {"algebra1-unit2": {"unit": {"key": "algebra1-unit2", "title
   // A link can carry the code: ...?code=3F9A2C
   const CODE_MODE = CFG.edition === "class";
   const URL_CODE = (new URLSearchParams(location.search).get("code") || "").trim();
+  // ------------------------------------------------------------ Spanish (docs/PLAN-spanish.md)
+  // tr("English text") gives the Spanish of app/es.js when the student chose Español, else the same text. Student site and
+  // its preview only. tools/build_web.py fails the build when a text has no Spanish, so tr() takes plain texts only;
+  // a constant is marked /*tr*/"..." where it is written and shown through trk().
+  const canEs = () => CODE_MODE && CFG.spanish !== false;
+  const ES = () => canEs() && store.lang === "es";
+  const tr = (text, vars) => window.SATV_T(ES() ? "es" : "en", text, vars);
+  const trk = text => window.SATV_T(ES() ? "es" : "en", text);
+  const LOC = () => (ES() ? "es-US" : undefined);   // dates and times
+  const inEnglish = () => (ES() ? ' lang="en"' : "");   // question text on a Spanish page is still English (for screen readers)
+  const langPick = () => canEs() ? `<div class="lang-pick" role="group" aria-label="Language / Idioma">
+      <button type="button" lang="en" data-lang="en" aria-pressed="${!ES()}">English</button>
+      <button type="button" lang="es" data-lang="es" aria-pressed="${ES()}">Español</button></div>` : "";
+  function wireLang(redraw) {
+    document.documentElement.lang = ES() ? "es" : "en";
+    $$("[data-lang]").forEach(b => b.onclick = () => {
+      if ((store.lang === "es" ? "es" : "en") === b.dataset.lang) return;
+      store.lang = b.dataset.lang; delete store.langDone; save();
+      redraw();
+      $(`[data-lang="${b.dataset.lang}"]`)?.focus({ preventScroll: true });
+    });
+  }
+  // The Chromebooks are shared: after Turn in, the next start screen is English again.
+  const langDone = () => { if (store.lang === "es") { store.langDone = true; save(); } };
   const app = document.getElementById("app");
   const modalRoot = document.getElementById("modal-root");
 
@@ -9404,6 +9781,14 @@ window.SATV_CLUES = {"algebra1-unit2": {"unit": {"key": "algebra1-unit2", "title
     if (store.checkin.name) { store.student = store.checkin.name; store.hour = store.checkin.hour; }
     store.lastCode = code; backFromCheckin = true;
     save();
+  })();
+  // A link ending in ?lang=es opens in Spanish. It is taken off the address, so a reload keeps what the student chose since.
+  (function readLang() {
+    const q = new URLSearchParams(location.search), lang = q.get("lang");
+    if (!canEs() || lang === null) return;
+    store.lang = lang === "es" ? "es" : "en"; delete store.langDone; save();
+    q.delete("lang");
+    try { history.replaceState(null, "", location.pathname + (String(q) ? "?" + q : "") + location.hash); } catch (e) { /* keep going */ }
   })();
   const checkinFor = code => {
     const c = store.checkin;
@@ -9500,12 +9885,12 @@ window.SATV_CLUES = {"algebra1-unit2": {"unit": {"key": "algebra1-unit2", "title
     const band = strandBand(set, c);
     return `<div class="clue-card ${linked ? "linked" : ""} ${band ? "banded" : ""}" ${anchor ? `id="clue-${esc(c.id)}"` : ""} data-clue="${esc(c.id)}"
       ${band ? `style="--band:${band}"` : ""}>
-      <div class="clue-h"><span class="clue-n">${c.n}</span><b>${esc(c.title)}</b>${linked === true ? `<span class="tag">linked clue</span>` : ""}</div>
+      <div class="clue-h"><span class="clue-n">${c.n}</span><b>${esc(c.title)}</b>${linked === true ? `<span class="tag">${tr("linked clue")}</span>` : ""}</div>
       <ol>${c.steps.map(s => `<li>${s}</li>`).join("")}</ol>
-      ${c.watch ? `<p class="watch"><b>Watch out:</b> ${c.watch}</p>` : ""}
-      ${see.length ? `<div class="see">Follow the thread: ${see.map(s =>
+      ${c.watch ? `<p class="watch"><b>${tr("Watch out:")}</b> ${c.watch}</p>` : ""}
+      ${see.length ? `<div class="see">${tr("Follow the thread:")} ${see.map(s =>
         `<button class="see-link" data-see="${esc(s)}">${set.byId[s].n}. ${esc(set.byId[s].title)}</button>`).join("")}</div>` : ""}
-      ${back.length ? `<div class="see-back"><div class="see-back-h">Need to go further back?</div>${back.map(l => { const t = clueAt(l.id);
+      ${back.length ? `<div class="see-back"><div class="see-back-h">${tr("Need to go further back?")}</div>${back.map(l => { const t = clueAt(l.id);
         return `<button class="back-link" data-back="${esc(l.id)}"><span class="back-t">${esc(t.clue.title)} <i>${esc(t.set.unit.course)}</i></span>
           <span class="back-why">${l.why}</span></button>`; }).join("")}</div>` : ""}
     </div>`;
@@ -9536,11 +9921,11 @@ window.SATV_CLUES = {"algebra1-unit2": {"unit": {"key": "algebra1-unit2", "title
     };
     const draw = () => {
       const here = clueAt(trail[trail.length - 1]);
-      host.innerHTML = `<div class="trail-top"><button class="btn small trail-back">&lsaquo; Back</button>
-          <nav class="trail-path" aria-label="Your trail">${trail.map((r, i) => { const t = clueAt(r);
+      host.innerHTML = `<div class="trail-top"><button class="btn small trail-back">&lsaquo; ${tr("Back")}</button>
+          <nav class="trail-path" aria-label="${tr("Your trail")}">${trail.map((r, i) => { const t = clueAt(r);
             return i === trail.length - 1 ? `<b aria-current="step">${esc(t.clue.short || t.clue.title)}</b>`
               : `<button class="trail-stop" data-stop="${esc(r)}">${esc(t.clue.short || t.clue.title)}</button><span aria-hidden="true">&rsaquo;</span>`; }).join("")}</nav></div>
-        <div class="trail-unit">From ${esc(here.set.unit.course)}</div>${clueCard(here.set, here.clue.id, "trail")}`;
+        <div class="trail-unit">${tr("From {course}", { course: esc(here.set.unit.course) })}</div>${clueCard(here.set, here.clue.id, "trail")}`;
       $(".trail-back", host).onclick = () => go(trail[trail.length - 2]);
       $$(".trail-stop", host).forEach(b => b.onclick = () => go(b.dataset.stop));
       $$(".see-link", host).forEach(b => b.onclick = () => go(here.unit + ":" + b.dataset.see));
@@ -9698,8 +10083,8 @@ window.SATV_CLUES = {"algebra1-unit2": {"unit": {"key": "algebra1-unit2", "title
       sheetGraded: Boolean(coded?.sheetGraded), trackLeaving: Boolean(coded?.trackLeaving), blockCopy: Boolean(coded?.blockCopy),
       title: coded?.title ? coded.title : opts.length ? `${name} (${LEVELS[level - 1]}, ${questions.length} questions)` : name,
       course: courses.join(", "),
-      lesson: `${parts.length === 1 ? parts[0].lesson : `${parts.length} lessons`}, ${questions.length} questions`
-        + (opts.length && !exam && tally.length ? ` (${tally.map(([d, k]) => `${k} ${d.toLowerCase()}`).join(", ")})` : ""),
+      lessonLine: () => `${parts.length === 1 ? parts[0].lesson : tr("{n} lessons", { n: parts.length })}, ${tr("{n} questions", { n: questions.length })}`
+        + (opts.length && !exam && tally.length ? ` (${tally.map(([d, k]) => tr(d === "Easy" ? "{n} easy" : d === "Medium" ? "{n} medium" : "{n} hard", { n: k })).join(", ")})` : ""),
       credit: [...new Set(parts.map(p => p.credit))].join("; "), minutes: coded?.minutes || (exam ? exam.minutes : isPretestType(coded?.examType) ? PRETEST_MINUTES : practiceMinutes(questions.length)),
     };
   }
@@ -9708,7 +10093,7 @@ window.SATV_CLUES = {"algebra1-unit2": {"unit": {"key": "algebra1-unit2", "title
   function loadTest(id) {
     if (id.startsWith(MIX)) return mathReady.then(() => {
       const t = MIXES[id] || (MIXES[id] = buildMix(id));
-      if (!t) throw new Error("Some lessons in this mixed set aren't available here.");
+      if (!t) throw new Error(tr("Some lessons in this mixed set aren't available here."));
       return t;
     });
     const bank = BANKS.find(t => t.id === id);
@@ -9759,37 +10144,38 @@ window.SATV_CLUES = {"algebra1-unit2": {"unit": {"key": "algebra1-unit2", "title
     const m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(window.SATV_PUBLISHED || "");
     const d = m ? { y: +m[1], mo: +m[2] - 1, day: +m[3] }
       : (n => ({ y: n.getFullYear(), mo: n.getMonth(), day: n.getDate() }))(new Date());
-    return { label: `${MONTHS[d.mo]} ${d.day}, ${d.y}`, year: d.y };
+    const MESES = ["ene", "feb", "mar", "abr", "may", "jun", "jul", "ago", "sep", "oct", "nov", "dic"];
+    return { label: ES() ? `${d.day} ${MESES[d.mo]} ${d.y}` : `${MONTHS[d.mo]} ${d.day}, ${d.y}`, year: d.y };
   }
   function settingsMenu() {
     const pub = published();
-    modal(`<h2>Settings</h2>
-      <h3 class="settings-head">About</h3>
+    modal(`<h2>${tr("Settings")}</h2>
+      <h3 class="settings-head">${tr("About")}</h3>
       <div class="about-box">
         <strong class="about-name">Amateur Exam</strong>
-        <p>Published: ${esc(pub.label)}</p>
+        <p>${tr("Published:")} ${esc(pub.label)}</p>
         <p>&copy; ${pub.year} DadBot42</p>
-        <p class="note">Not affiliated with or endorsed by College Board.
-        SAT and PSAT/NMSQT are registered trademarks of College Board.</p>
-      </div>`, [{ label: "Close", primary: true }]);
+        <p class="note">${tr("Not affiliated with or endorsed by College Board. SAT and PSAT/NMSQT are registered trademarks of College Board.")}</p>
+      </div>`, [{ label: tr("Close"), primary: true }]);
   }
 
   // ============================================================ HOME
   function home() {
     stopRunner();
+    if (store.langDone) { store.lang = "en"; delete store.langDone; save(); }
     document.title = "Amateur Exam";
     const attempts = [...store.attempts].sort((a, b) => b.startedAt - a.startedAt);
     app.innerHTML = `
     <div class="home">
       <div class="brand">
         <h1>Amateur Exam</h1>
-        <button class="btn small settings-btn" id="settings" title="Settings" aria-label="Settings">&#9881; Settings</button></div>
-      ${CODE_MODE ? `<div class="card steps"><b>How to take a test</b><ol>
-        <li>Type the <b>test code</b> your teacher gave you and press <b>Check</b>.</li>
-        <li>Press <b>Check in</b> and sign in with your school account (or, if the page asks, choose your <b>class hour</b> and <b>name</b>). If your name isn't right, tell your teacher.</li>
-        <li>Make sure it's the right test (title, number of questions, time), then press <b>Start</b>. The timer starts then.</li>
-        <li>Stay on this tab until you turn it in. Leaving the test may be recorded.</li>
-        <li>When you finish, press <b>Turn in</b> and check that the new tab says “Turned in.”</li></ol></div>` : ""}
+        <button class="btn small settings-btn" id="settings" title="${tr("Settings")}" aria-label="${tr("Settings")}">&#9881; ${tr("Settings")}</button>${langPick()}</div>
+      ${CODE_MODE ? `<div class="card steps"><b>${tr("How to take a test")}</b><ol>
+        <li>${tr("Type the <b>test code</b> your teacher gave you and press <b>Check</b>.")}</li>
+        <li>${tr("Press <b>Check in</b> and sign in with your school account (or, if the page asks, choose your <b>class hour</b> and <b>name</b>). If your name isn't right, tell your teacher.")}</li>
+        <li>${tr("Make sure it's the right test (title, number of questions, time), then press <b>Start</b>. The timer starts then.")}</li>
+        <li>${tr("Stay on this tab until you turn it in. Leaving the test may be recorded.")}</li>
+        <li>${tr("When you finish, press <b>Turn in</b> and check that the new tab says “Turned in.”")}</li></ol></div>` : ""}
       ${CODE_MODE ? "" : `<h2>Student</h2>
       <div class="card row">
         <label class="field">Your name<input id="student" value="${esc(store.student)}" placeholder="First and last name"></label>
@@ -9815,37 +10201,40 @@ window.SATV_CLUES = {"algebra1-unit2": {"unit": {"key": "algebra1-unit2", "title
           </div>
         </div>`).join("")}</div>`
         : HOSTED ? "" : `<p class="empty">No tests are installed yet. Run <code>tools/extract_official.py</code> to build them.</p>`}
-      <h2>Your results</h2>
+      <h2>${tr("Your results")}</h2>
       ${attempts.length ? `
       <div class="card" style="padding:6px 10px">
-      <table class="history"><thead><tr><th>Date</th><th>Student</th><th>Test</th><th>Score</th><th></th></tr></thead><tbody>
+      <table class="history"><thead><tr><th>${tr("Date")}</th><th>${tr("Student")}</th><th>${tr("Test")}</th><th>${tr("Score")}</th><th></th></tr></thead><tbody>
       ${attempts.map(a => `<tr>
-        <td>${new Date(a.startedAt).toLocaleString()}</td>
-        <td>${esc(a.student || "")}${a.hour ? ` <span class="note">(hour ${esc(a.hour)})</span>` : ""}</td>
+        <td>${new Date(a.startedAt).toLocaleString(LOC())}</td>
+        <td>${esc(a.student || "")}${a.hour ? ` <span class="note">${tr("(hour {h})", { h: esc(a.hour) })}</span>` : ""}</td>
         <td>${esc(a.title)}${a.kind !== "bank" && a.plan.length < 3 ? ` &middot; ${esc(planLabel(a.plan.find(p => p.kind === "module")))}` : ""}</td>
-        <td>${a.finishedAt ? esc(scoreLine(a)) : "<em>In progress</em>"}${canTurnIn(a)
-          ? (a.sentAt ? ` <span class="tag">Turned in</span>` : ` <span class="tag warn">Not turned in</span>`) : ""}</td>
+        <td>${a.finishedAt ? esc(scoreLine(a)) : `<em>${tr("In progress")}</em>`}${canTurnIn(a)
+          ? (a.sentAt ? ` <span class="tag">${tr("Turned in")}</span>` : ` <span class="tag warn">${tr("Not turned in")}</span>`) : ""}</td>
         <td style="text-align:right;white-space:nowrap">
-          ${a.finishedAt ? `<button class="btn small" data-results="${a.id}">Review</button>`
-            : `<button class="btn small primary" data-resume="${a.id}">Resume</button>`}
-          <button class="btn small" data-del="${a.id}" title="Delete">&times;</button></td></tr>`).join("")}
+          ${a.finishedAt ? `<button class="btn small" data-results="${a.id}">${tr("Review")}</button>`
+            : `<button class="btn small primary" data-resume="${a.id}">${tr("Resume")}</button>`}
+          <button class="btn small" data-del="${a.id}" title="${tr("Delete")}">&times;</button></td></tr>`).join("")}
       </tbody></table></div>
       <div class="row" style="margin-top:12px">
         <button class="btn small" id="csv-scores">Download scores (CSV)</button>
         <button class="btn small" id="csv-detail">Download answers by question (CSV)</button>
-      </div>` : `<p class="empty">Finished tests will appear here.</p>`}
-      ${HOSTED ? `<p class="note">Your answers and results are saved only in this browser.
+      </div>` : `<p class="empty">${tr("Finished tests will appear here.")}</p>`}
+      ${HOSTED ? `<p class="note">${tr("Your answers and results are saved only in this browser.")}
       ${CODE_MODE ? "" : "Amateur Exam is a practice tool. It is not affiliated with or endorsed by College Board. SAT is a registered trademark of College Board."}
-      The lesson practice sets are original questions based on Illustrative Mathematics, licensed under CC BY-NC 4.0;
-      free to use for noncommercial classroom practice.</p>`
+      ${tr("The lesson practice sets are original questions based on Illustrative Mathematics, licensed under CC BY-NC 4.0; free to use for noncommercial classroom practice.")}</p>`
       : `<p class="note">Amateur Exam is a practice tool. It is not affiliated with or endorsed by College Board.
       SAT is a registered trademark of College Board. Official practice questions are College Board's
       copyrighted material and are used here for private classroom practice only. Score estimates are unofficial.</p>`}
-      ${CODE_MODE ? `<p class="note cb-note" id="cb-note" hidden>Not affiliated with or endorsed by College Board.
-      SAT and PSAT/NMSQT are registered trademarks of College Board.</p>` : ""}
-      <p class="notice-line">Amateur Exam &middot; Published: ${esc(published().label)} &middot; &copy; ${published().year} DadBot42</p>
+      ${CODE_MODE ? `<p class="note cb-note" id="cb-note" hidden>${tr("Not affiliated with or endorsed by College Board. SAT and PSAT/NMSQT are registered trademarks of College Board.")}</p>` : ""}
+      <p class="notice-line">Amateur Exam &middot; ${tr("Published:")} ${esc(published().label)} &middot; &copy; ${published().year} DadBot42</p>
     </div>`;
     $("#settings").onclick = settingsMenu;
+    wireLang(() => {   // the page again in the other language, with what was typed so far
+      const typed = $("#code")?.value;
+      home();
+      if (typed !== undefined && $("#code")) $("#code").value = typed;
+    });
     $("#student")?.addEventListener("input", e => { store.student = e.target.value; save(); });
     if ($("#mult")) {
       $("#mult").value = String(store.mult || 1);
@@ -9857,8 +10246,8 @@ window.SATV_CLUES = {"algebra1-unit2": {"unit": {"key": "algebra1-unit2", "title
     $$("[data-resume]").forEach(b => b.onclick = () => resume(b.dataset.resume));
     $$("[data-results]").forEach(b => b.onclick = () => results(b.dataset.results));
     $$("[data-del]").forEach(b => b.onclick = () => modal(
-      `<h2>Delete this result?</h2><p>This can't be undone.</p>`,
-      [{ label: "Cancel" }, { label: "Delete", primary: true, action: () => {
+      `<h2>${tr("Delete this result?")}</h2><p>${tr("This can't be undone.")}</p>`,
+      [{ label: tr("Cancel") }, { label: tr("Delete"), primary: true, action: () => {
         store.attempts = store.attempts.filter(a => a.id !== b.dataset.del); save(); home(); } }]));
     const sc = $("#csv-scores"), dt = $("#csv-detail");
     if (CFG.noDownloads) { sc?.parentElement.remove(); }
@@ -9871,17 +10260,17 @@ window.SATV_CLUES = {"algebra1-unit2": {"unit": {"key": "algebra1-unit2", "title
   let lastCode = URL_CODE || store.lastCode || "";
   function codeSection() {
     const samples = CFG.sampleCodes || null;   // preview page: codes built in, no Sheet
-    if (!CFG.codesUrl && !samples) return `<h2>Test code</h2><p class="empty">This page isn't set up for test codes yet. Ask your teacher.</p>`;
-    return `<h2>Test code</h2>${samples ? `<div class="card preview-note"><b>Preview of the student page.</b>
+    if (!CFG.codesUrl && !samples) return `<h2>${tr("Test code")}</h2><p class="empty">${tr("This page isn't set up for test codes yet. Ask your teacher.")}</p>`;
+    return `<h2>${tr("Test code")}</h2>${samples ? `<div class="card preview-note"><b>Preview of the student page.</b>
         Codes here are built-in samples, not your Sheet, and Turn in is off. Scores show right away here; with your Sheet,
         answers stay off the page and the score comes after Turn in. Try one:
         <span class="row" id="sample-row">${sampleButtons()}</span></div>` : ""}
       <form class="card row" id="code-form" autocomplete="off">
-        <label class="field">Test code from your teacher
-          <input id="code" value="${esc(lastCode)}" placeholder="like 3F9A2C" maxlength="12"
+        <label class="field">${tr("Test code from your teacher")}
+          <input id="code" value="${esc(lastCode)}" placeholder="${tr("like 3F9A2C")}" maxlength="12"
             autocapitalize="characters" spellcheck="false" style="text-transform:uppercase;letter-spacing:2px;font-family:ui-monospace,monospace"></label>
-        <button class="btn primary" type="submit">Check</button>
-        <span class="note code-hint">Check your test code before you start.</span>
+        <button class="btn primary" type="submit">${tr("Check")}</button>
+        <span class="note code-hint">${tr("Check your test code before you start.")}</span>
       </form>
       <div id="code-card" aria-live="polite"></div>
       ${samples && window.SATV_PANEL ? `<details class="card teacher-card" id="teacher-card"${store.panelOpen ? " open" : ""}>
@@ -9996,23 +10385,23 @@ window.SATV_CLUES = {"algebra1-unit2": {"unit": {"key": "algebra1-unit2", "title
       const r = raw.match(/^(.*L)(\d+)-(?:\1)?(\d+)$/);
       if (r) {
         for (let i = Math.min(+r[2], +r[3]); i <= Math.max(+r[2], +r[3]); i++) {
-          if (!BANKS.some(b => b.code === r[1] + i)) throw new Error(`${r[1]}${i} isn't a lesson on this page.`);
+          if (!BANKS.some(b => b.code === r[1] + i)) throw new Error(tr("{name} isn't a lesson on this page.", { name: r[1] + i }));
           want.add(r[1] + i);
         }
         continue;
       }
       const unit = BANKS.filter(b => b.code.startsWith(raw + "L") && /^\d+$/.test(b.code.slice(raw.length + 1)));
       if (unit.length) { unit.forEach(b => want.add(b.code)); continue; }
-      throw new Error(`${raw} isn't a lesson on this page.`);
+      throw new Error(tr("{name} isn't a lesson on this page.", { name: raw }));
     }
-    if (!want.size) throw new Error("The code doesn't list any lessons.");
+    if (!want.size) throw new Error(tr("The code doesn't list any lessons."));
     return BANKS.map(b => b.code).filter(c => want.has(c));
   }
   // Help level of a looked-up code: 0 none, 1 Clues only, 2 Clues + Say it simply, 3 all three.
   // Older Sheets send only clues (true/false), which means all three or none.
   const helpOf = cfg => cfg.help == null ? (cfg.clues ? 3 : 0) : Math.min(3, Math.max(0, Number(cfg.help) || 0));
-  const HELP_LINE = ["No clues or hints", "Clues available (no Say it simply or hints)", "Clues and Say it simply available (no hints)",
-    "Clues, Say it simply and hints available"];
+  const HELP_LINE = [/*tr*/"No clues or hints", /*tr*/"Clues available (no Say it simply or hints)", /*tr*/"Clues and Say it simply available (no hints)",
+    /*tr*/"Clues, Say it simply and hints available"];
   // The set's id carries every setting, so resume and review rebuild the same set.
   function codeSetId(cfg, codes, ids) {
     const seed = cfg.same ? "code-" + cfg.code : Date.now().toString(36) + Math.random().toString(36).slice(2, 6);
@@ -10036,25 +10425,31 @@ window.SATV_CLUES = {"algebra1-unit2": {"unit": {"key": "algebra1-unit2", "title
     const key = pretestOf(cfg.lessons);
     if (!key) return null;
     const ids = cfg.pre || window.SATV_PRETESTS?.[key]?.ids;
-    if (!ids || !ids.length) throw new Error(`The ${key} pretest isn't on this page.`);
+    if (!ids || !ids.length) throw new Error(tr("The {key} pretest isn't on this page.", { key }));
     return ids;
   }
   const lessonsOfIds = ids => BANKS.filter(b => b.questions.some(q => ids.includes(q.id))).map(b => b.code);
   function pretestNote(test) {
     const by = CODE_MODE && CFG.resultsUrl ? ["it is handed in by itself", "se entrega sola"] : ["it ends by itself", "termina sola"];
+    if (ES()) return `<p class="note pretest-note"><b>Prueba previa, sin calificación.</b> Le muestra a tu maestro o maestra lo que ya sabes. El reloj no se detiene; cuando se acaba el tiempo, ${by[1]}.</p>`;
     return `<p class="note pretest-note"><b>Not graded.</b> It shows your teacher what you already know. The clock keeps running until time is up, and then ${by[0]}.</p>
       ${/algebra 1\b/i.test(test.course) ? `<p class="note pretest-note" lang="es"><b>Prueba previa, sin calificación.</b> Le muestra a tu maestro o maestra lo que ya sabes. El reloj no se detiene; cuando se acaba el tiempo, ${by[1]}.</p>` : ""}`;
   }
   // Students are told what the Sheet records about how they work, before they start.
   function seesNote(test) {
+    if (ES()) return `<p class="note sees-note">Tu maestro o maestra ve tus respuestas, cuánto tiempo pasas en cada pregunta y cuándo cambias una respuesta.</p>`;
     return `<p class="note sees-note">Your teacher sees your answers, how long you spend on each question and when you change an answer.</p>
       ${/algebra 1\b/i.test(test.course) ? `<p class="note sees-note" lang="es">Tu maestro o maestra ve tus respuestas, cuánto tiempo pasas en cada pregunta y cuándo cambias una respuesta.</p>` : ""}`;
   }
   // SAT and PSAT types carry the College Board disclaimer at the bottom of the start screen.
   const isCollegeBoardType = t => /^p?sat\b/i.test(String(t || "").trim());
+  // The exam types a teacher picks from a list, in the student's language; a teacher's own text stays as typed.
+  const typeText = type => ES() && EXAM_TYPES.includes(type) ? trk(type) : type;
+  const EXAM_TYPES = [/*tr*/"SAT simulation", /*tr*/"PSAT/NMSQT simulation", /*tr*/"PSAT 8/9 simulation", /*tr*/"PSAT 10 simulation", /*tr*/"Unit exam",
+    /*tr*/"Multi-lesson quiz", /*tr*/"Lesson quiz", /*tr*/"Pretest"];
   function examHead(type, title) {
     return `<div class="exam-head"><div class="exam-brand">Amateur Exam</div>
-      ${type ? `<h2 class="exam-type">${esc(type)}</h2>` : ""}
+      ${type ? `<h2 class="exam-type">${esc(typeText(type))}</h2>` : ""}
       ${title ? `<div class="exam-title">${esc(title)}</div>` : ""}</div>`;
   }
   function showCbNote(type) { const n = $("#cb-note"); if (n) n.hidden = !isCollegeBoardType(type); }
@@ -10073,24 +10468,24 @@ window.SATV_CLUES = {"algebra1-unit2": {"unit": {"key": "algebra1-unit2", "title
     if (!code) { box.innerHTML = ""; return; }
     // Test codes are 6 random hexadecimal characters (made by the teacher's Sheet).
     if (!/^[0-9A-F]{6}$/.test(code)) {
-      box.innerHTML = `<p class="empty">Test codes are 6 characters, using the digits 0-9 and the letters A-F. Check it with your teacher.</p>`;
+      box.innerHTML = `<p class="empty">${tr("Test codes are 6 characters, using the digits 0-9 and the letters A-F. Check it with your teacher.")}</p>`;
       return;
     }
-    box.innerHTML = `<p class="empty">Looking up ${esc(code)}&hellip;</p>`;
+    box.innerHTML = `<p class="empty">${tr("Looking up {code}…", { code: esc(code) })}</p>`;
     let cfg = savedLookup(code) || CFG.sampleCodes?.[code]   // a sample the teacher edited here opens as edited
-      || (CFG.sampleCodes && !CFG.codesUrl ? { ok: false, message: "That isn't one of this preview's sample codes or your saved sets." } : null);
+      || (CFG.sampleCodes && !CFG.codesUrl ? { ok: false, message: tr("That isn't one of this preview's sample codes or your saved sets.") } : null);
     if (!cfg) try {
       const ctl = new AbortController(), timer = setTimeout(() => ctl.abort(), 15000);
-      const r = await fetch(`${CFG.codesUrl}?code=${encodeURIComponent(code)}`, { signal: ctl.signal });
+      const r = await fetch(`${CFG.codesUrl}?code=${encodeURIComponent(code)}${ES() ? "&lang=es" : ""}`, { signal: ctl.signal });
       clearTimeout(timer);
       cfg = await r.json();
     } catch (e) {
       showCbNote("");
-      box.innerHTML = `<p class="empty">Couldn't reach your teacher's list of codes. Check your internet connection and try again.</p>`;
+      box.innerHTML = `<p class="empty">${tr("Couldn't reach your teacher's list of codes. Check your internet connection and try again.")}</p>`;
       return;
     }
     if (!$("#code-card")) return;   // student left the home screen meanwhile
-    if (!cfg || !cfg.ok) { showCbNote(""); box.innerHTML = `<p class="empty">${esc(cfg?.message || "That code wasn't found. Check it with your teacher.")}</p>`; return; }
+    if (!cfg || !cfg.ok) { showCbNote(""); box.innerHTML = `<p class="empty">${esc(cfg?.message || tr("That code wasn't found. Check it with your teacher."))}</p>`; return; }
     let codes, test, id;
     if (cfg.answers && !cfg.hide) {
       await mathReady;
@@ -10114,22 +10509,22 @@ window.SATV_CLUES = {"algebra1-unit2": {"unit": {"key": "algebra1-unit2", "title
       id = codeSetId(cfg, codes, pre0);
       test = await loadTest(id);
     } catch (e) {
-      box.innerHTML = `<p class="empty">This code has a problem: ${esc(e.message)} Tell your teacher.</p>`;
+      box.innerHTML = `<p class="empty">${tr("This code has a problem: {why} Tell your teacher.", { why: esc(e.message) })}</p>`;
       return;
     }
     lastCode = code; store.lastCode = code; save();
-    const extras = [HELP_LINE[helpOf(cfg)],
-      "Calculator: Graphite",
-      test.sheetGraded ? (test.review ? "Your score comes after you turn it in" : "Your teacher shares the score later") : "",
-      test.trackLeaving ? "Leaving the test is recorded" : "",
-      pre?.pass ? "Your answers are saved to your teacher's Sheet as you work" : "",
-      cfg.closes ? `Closes ${esc(new Date(cfg.closes).toLocaleString([], { dateStyle: "medium", timeStyle: "short" }))}` : ""].filter(Boolean);
+    const extras = [trk(HELP_LINE[helpOf(cfg)]),
+      tr("Calculator: Graphite"),
+      test.sheetGraded ? (test.review ? tr("Your score comes after you turn it in") : tr("Your teacher shares the score later")) : "",
+      test.trackLeaving ? tr("Leaving the test is recorded") : "",
+      pre?.pass ? tr("Your answers are saved to your teacher's Sheet as you work") : "",
+      cfg.closes ? tr("Closes {when}", { when: esc(new Date(cfg.closes).toLocaleString(LOC() || [], { dateStyle: "medium", timeStyle: "short" })) }) : ""].filter(Boolean);
     showCbNote(test.examType);
     box.innerHTML = `<div class="card exam-card">${examHead(test.examType, test.title)}${test.examVersion && test.credit ? `<p class="note exam-credit">${esc(test.credit)}</p>` : ""}${test.pretest ? pretestNote(test) : ""}</div>
       <div class="card row who-card">${cfg.checkin ? checkinFields(code) : whoFields(cfg.roster)}</div>
       <div class="card row code-card" style="justify-content:space-between">
-      <div><span class="note">${test.questions.length} questions &middot; ${test.minutes} minutes &middot; ${extras.join(" &middot; ")}</span>${seesNote(test)}</div>
-      <button class="btn${cfg.checkin && !checkinFor(code) ? "" : " gold"}" id="code-start">Start</button></div>`;
+      <div><span class="note">${tr("{n} questions", { n: test.questions.length })} &middot; ${tr("{n} minutes", { n: test.minutes })} &middot; ${extras.join(" &middot; ")}</span>${seesNote(test)}</div>
+      <button class="btn${cfg.checkin && !checkinFor(code) ? "" : " gold"}" id="code-start">${tr("Start")}</button></div>`;
     const who = cfg.checkin ? checkinFor(code) || false : null;
     wireWho(cfg.checkin ? null : cfg.roster, who);
     $("#code-start").onclick = () => start(id, null, cfg.checkin ? null : cfg.roster, who);
@@ -10147,30 +10542,30 @@ window.SATV_CLUES = {"algebra1-unit2": {"unit": {"key": "algebra1-unit2", "title
   const examOf = lessons => (String(lessons || "").trim().toUpperCase().match(/^EXAM:([A-Z0-9]+)$/) || [])[1] || "";
   function examVersionCode(key, v) {
     const all = EXAMS.filter(b => b.exam === key).sort((a, b) => a.version - b.version);
-    if (!all.length) throw new Error(`The ${key} exam isn't on this page.`);
+    if (!all.length) throw new Error(tr("The {key} exam isn't on this page.", { key }));
     return (all.find(b => b.version === Number(v)) || all[0]).code;
   }
   // Check in: a top-level visit to the turn-in deployment (school sign-in), which finds the student on the Roster by
   // their email and links back here. Names never come through the open codes lookup.
-  const checkinHref = code => `${CFG.resultsUrl}?checkin=${encodeURIComponent(code)}&back=${encodeURIComponent(location.origin + location.pathname)}`;
+  const checkinHref = code => `${CFG.resultsUrl}?checkin=${encodeURIComponent(code)}&back=${encodeURIComponent(location.origin + location.pathname)}${ES() ? "&lang=es" : ""}`;
   function checkinFields(code) {
-    const who = checkinFor(code), again = `<a class="note" href="${esc(checkinHref(code))}" target="_top">Check in again</a>`;
-    if (!who) return `<div class="checkin-box"><b>Check in first.</b>
-        <span class="note">Your teacher's class list needs your school sign-in. Choose Check in, then Continue to come back here.</span></div>
-      <a class="btn gold" id="checkin-btn" href="${esc(checkinHref(code))}" target="_top">Check in</a>`;
-    if (who.nr) return `${whoFields(null)}<span class="note">Your school account isn't on your teacher's list: type your name, and tell your teacher. ${again}</span>`;
-    return `<div class="checkin-box" id="checked-in">Checked in: <b>${esc(who.name)}</b> &middot; Hour ${esc(who.hour)}</div>
-      <span class="note">Not you? ${again}</span>`;
+    const who = checkinFor(code), again = `<a class="note" href="${esc(checkinHref(code))}" target="_top">${tr("Check in again")}</a>`;
+    if (!who) return `<div class="checkin-box"><b>${tr("Check in first.")}</b>
+        <span class="note">${tr("Your teacher's class list needs your school sign-in. Choose Check in, then Continue to come back here.")}</span></div>
+      <a class="btn gold" id="checkin-btn" href="${esc(checkinHref(code))}" target="_top">${tr("Check in")}</a>`;
+    if (who.nr) return `${whoFields(null)}<span class="note">${tr("Your school account isn't on your teacher's list: type your name, and tell your teacher.")} ${again}</span>`;
+    return `<div class="checkin-box" id="checked-in">${tr("Checked in:")} <b>${esc(who.name)}</b> &middot; ${tr("Hour {h}", { h: esc(who.hour) })}</div>
+      <span class="note">${tr("Not you?")} ${again}</span>`;
   }
   // Who is taking it: with the teacher's Roster, drop-downs of hours and names (spelled as the teacher wrote them);
   // without one, a typed name.
   function whoFields(roster) {
-    if (!roster?.length) return `<label class="field">Your first and last name<input id="student" value="${esc(store.student)}" placeholder="First and last name"></label>`;
+    if (!roster?.length) return `<label class="field">${tr("Your first and last name")}<input id="student" value="${esc(store.student)}" placeholder="${tr("First and last name")}"></label>`;
     const hour = roster.some(r => r.hour === store.hour) ? store.hour : roster.length === 1 ? roster[0].hour : "";
-    return `<label class="field">Class hour<select id="hour"><option value="">Choose your hour</option>
+    return `<label class="field">${tr("Class hour")}<select id="hour"><option value="">${tr("Choose your hour")}</option>
         ${roster.map(r => `<option value="${esc(r.hour)}"${r.hour === hour ? " selected" : ""}>${esc(r.hour)}</option>`).join("")}</select></label>
-      <label class="field">Your name<select id="student-pick"></select></label>
-      <span class="note">Name not listed? Tell your teacher.</span>`;
+      <label class="field">${tr("Your name")}<select id="student-pick"></select></label>
+      <span class="note">${tr("Name not listed? Tell your teacher.")}</span>`;
   }
   function wireWho(roster, who) {
     if (who === false || (who && !who.nr)) return;   // waiting for Check in, or checked in by name
@@ -10182,7 +10577,7 @@ window.SATV_CLUES = {"algebra1-unit2": {"unit": {"key": "algebra1-unit2", "title
     const fill = () => {
       const names = roster.find(r => r.hour === hourSel.value)?.names || [];
       nameSel.disabled = !names.length;
-      nameSel.innerHTML = `<option value="">${names.length ? "Choose your name" : "Choose your hour first"}</option>` +
+      nameSel.innerHTML = `<option value="">${names.length ? tr("Choose your name") : tr("Choose your hour first")}</option>` +
         names.map(n => `<option value="${esc(n)}"${n === store.student ? " selected" : ""}>${esc(n)}</option>`).join("");
     };
     fill();
@@ -10388,7 +10783,7 @@ window.SATV_CLUES = {"algebra1-unit2": {"unit": {"key": "algebra1-unit2", "title
     });
   }
 
-  const notice = (title, text) => modal(`<h2>${esc(title)}</h2><p>${esc(text)}</p>`, [{ label: "OK", primary: true }]);
+  const notice = (title, text) => modal(`<h2>${esc(title)}</h2><p>${esc(text)}</p>`, [{ label: tr("OK"), primary: true }]);
 
   const planLabel = p => `${SECTION_NAME[p.section]} Module ${p.module}`;
   const modLabel = (a, p) => a.kind === "bank" ? a.title : planLabel(p);
@@ -10396,17 +10791,17 @@ window.SATV_CLUES = {"algebra1-unit2": {"unit": {"key": "algebra1-unit2", "title
 
   function start(testId, onlyModule, roster, who) {
     let hour = "";
-    if (who === false) { notice("Check in first", "Choose Check in and sign in with your school account, then choose Continue and Start."); return; }
+    if (who === false) { notice(tr("Check in first"), tr("Choose Check in and sign in with your school account, then choose Continue and Start.")); return; }
     if (who && !who.nr) { hour = who.hour; store.hour = who.hour; store.student = who.name; save(); }
     if (roster?.length) {   // classroom with a Roster: the hour and name must be picked from its lists
       hour = $("#hour")?.value || "";
       const name = $("#student-pick")?.value || "";
       const ok = roster.find(r => r.hour === hour)?.names.includes(name);
-      if (!hour) { notice("Choose your hour", "Choose your class hour, then your name."); return; }
-      if (!ok) { notice("Choose your name", "Choose your name from the list. If it isn't there, tell your teacher."); return; }
+      if (!hour) { notice(tr("Choose your hour"), tr("Choose your class hour, then your name.")); return; }
+      if (!ok) { notice(tr("Choose your name"), tr("Choose your name from the list. If it isn't there, tell your teacher.")); return; }
       store.hour = hour; store.student = name; save();
     }
-    if (!store.student.trim()) { notice("Add your name", "Type your name first, so your results are labeled."); return; }
+    if (!store.student.trim()) { notice(tr("Add your name"), tr("Type your name first, so your results are labeled.")); return; }
     loadTest(testId).then(test => {
       const mult = CODE_MODE ? 1 : store.mult || 1;   // classroom: extra time comes from the code's minutes
       const plan = test.kind === "bank" ? [{ kind: "module", section: "math", module: 1 }]
@@ -10421,7 +10816,7 @@ window.SATV_CLUES = {"algebra1-unit2": {"unit": {"key": "algebra1-unit2", "title
         ...(who?.pass && test.code && CFG.codesUrl ? { pass: who.pass } : {}),
         timeLeft: plan.map(p => Math.round((p.kind === "break" ? CFG.minutes.break : moduleMinutes(test, p) * mult) * 60)),
         qIdx: plan.map(() => 0), onReview: plan.map(() => false), seenDirections: plan.map(() => false),
-        answers: {}, marked: {}, elim: {}, hl: {}, startedAt: Date.now(), finishedAt: null,
+        answers: {}, marked: {}, elim: {}, ...(ES() ? { spanish: true } : {}), hl: {}, startedAt: Date.now(), finishedAt: null,
         sec: {}, visits: {}, first: {}, last: {}, changes: {},   // what detailOf() turns in (docs/PLAN-more-detail.md)
       };
       if (test.examVersion) a.version = test.examVersion;
@@ -10433,12 +10828,13 @@ window.SATV_CLUES = {"algebra1-unit2": {"unit": {"key": "algebra1-unit2", "title
           { keepalive: true }).catch(() => {});
       }
       runner(a, test);
-    }).catch(err => notice("Something went wrong", err.message));
+    }).catch(err => notice(tr("Something went wrong"), err.message));
   }
 
   function resume(id) {
     const a = store.attempts.find(x => x.id === id);
-    loadTest(a.testId).then(test => runner(a, test)).catch(err => notice("Something went wrong", err.message));
+    if (ES()) a.spanish = true;
+    loadTest(a.testId).then(test => runner(a, test)).catch(err => notice(tr("Something went wrong"), err.message));
   }
 
   // ---------- what the student did on each question, turned in with the answers (docs/PLAN-more-detail.md)
@@ -10485,13 +10881,13 @@ window.SATV_CLUES = {"algebra1-unit2": {"unit": {"key": "algebra1-unit2", "title
       app.innerHTML = `
       <div class="runner${test.blockCopy ? " no-copy" : ""}">
         <div class="topbar">
-          <div><div class="title">${a.kind === "bank" ? (test.code ? `${esc(test.examType || "Amateur Exam")}: ${esc(a.title)}` : `Practice Set: ${esc(a.title)}`)
+          <div><div class="title">${a.kind === "bank" ? (test.code ? `${esc(typeText(test.examType) || "Amateur Exam")}: ${esc(a.title)}` : `Practice Set: ${esc(a.title)}`)
             : `Section ${p.section === "rw" ? 1 : 2}, Module ${p.module}: ${SECTION_NAME[p.section]}`}</div>
-            <button class="dir-btn" id="dir-btn">Directions</button></div>
-          <div class="timer"><div class="clock" id="clock"></div><button id="hide-timer">Hide</button></div>
-          <div class="tools">
-            ${isMath ? `<button class="tool" id="tool-calc">${ICON.calc}Calculator</button>
-                        <button class="tool" id="tool-ref">${ICON.ref}Reference</button>`
+            <button class="dir-btn" id="dir-btn">${tr("Directions")}</button></div>
+          <div class="timer"><div class="clock" id="clock"></div><button id="hide-timer">${tr("Hide")}</button></div>
+          <div class="tools">${langPick()}
+            ${isMath ? `<button class="tool" id="tool-calc">${ICON.calc}${tr("Calculator")}</button>
+                        <button class="tool" id="tool-ref">${ICON.ref}${tr("Reference")}</button>`
                      : `<button class="tool" id="tool-hl">${ICON.hl}Highlight</button>`}
           </div>
         </div>
@@ -10499,10 +10895,16 @@ window.SATV_CLUES = {"algebra1-unit2": {"unit": {"key": "algebra1-unit2", "title
         <div class="bottombar">
           <div class="who">${esc(a.student)}</div>
           <div><button class="qnav-btn" id="qnav-btn"></button></div>
-          <div class="nav-right"><button class="btn" id="back-btn">Back</button><button class="btn primary" id="next-btn">Next</button></div>
+          <div class="nav-right"><button class="btn" id="back-btn">${tr("Back")}</button><button class="btn primary" id="next-btn">${tr("Next")}</button></div>
         </div>
       </div>`;
       $("#dir-btn").onclick = showDirections;
+      wireLang(() => {   // answers, clock and place stay; the calculator closes and opens again with its work
+        const calcOn = calcPanel && calcPanel.style.display !== "none";
+        a.spanish = ES(); state.navOpen = false; persist();
+        closePanels(); frame();
+        if (calcOn) toggleCalc();
+      });
       $("#hide-timer").onclick = () => { state.timerHidden = !state.timerHidden; paintClock(); };
       $("#qnav-btn").onclick = toggleNav;
       $("#back-btn").onclick = goBack;
@@ -10522,10 +10924,10 @@ window.SATV_CLUES = {"algebra1-unit2": {"unit": {"key": "algebra1-unit2", "title
       const warn = left <= CFG.warnAtMinutes * 60;
       c.textContent = state.timerHidden && !warn ? "" : fmtTime(left);
       c.classList.toggle("warn", warn);
-      btn.textContent = state.timerHidden ? "Show" : "Hide";
+      btn.textContent = state.timerHidden ? tr("Show") : tr("Hide");
       if (warn && !a.warned?.[a.phase]) {
         a.warned = a.warned || {}; a.warned[a.phase] = true; state.timerHidden = false;
-        toast(`${CFG.warnAtMinutes} minutes left${a.kind === "bank" ? "" : " in this module"}.`);
+        toast(a.kind === "bank" ? tr("{n} minutes left.", { n: CFG.warnAtMinutes }) : `${CFG.warnAtMinutes} minutes left in this module.`);
       }
     }
     timer = setInterval(() => {
@@ -10542,7 +10944,7 @@ window.SATV_CLUES = {"algebra1-unit2": {"unit": {"key": "algebra1-unit2", "title
       else paintClock();
       if (a.timeLeft[a.phase] <= 0) {
         if (phase().kind === "break") nextPhase();
-        else { toast(`Time's up. Your answers${a.kind === "bank" ? "" : " for this module"} were saved.`); timeUpFor = a.id; if (a.phase === a.plan.length - 1) a.ended = "time"; if (a.deadline) a.handIn = "due"; nextPhase(); }
+        else { toast(a.kind === "bank" ? tr("Time's up. Your answers were saved.") : "Time's up. Your answers for this module were saved."); timeUpFor = a.id; if (a.phase === a.plan.length - 1) a.ended = "time"; if (a.deadline) a.handIn = "due"; nextPhase(); }
       }
     }, 1000);
     const onUnload = () => { a.lastSeen = Date.now(); persist(); };
@@ -10561,13 +10963,14 @@ window.SATV_CLUES = {"algebra1-unit2": {"unit": {"key": "algebra1-unit2", "title
         const q = onQ();
         if (q) a.away.byQ[q] = (a.away.byQ[q] || 0) + 1;
         a.lastSeen = Date.now(); persist();
-        modal(`<h2>You left the test</h2><p>${how} Your teacher can see each time you leave the test and for how long
-          (${a.away.count} time${a.away.count === 1 ? "" : "s"} so far).</p><p>Stay on this tab until you turn it in.</p>`,
-          [{ label: "Back to the test", primary: true }]);
+        modal(`<h2>${tr("You left the test")}</h2><p>${how} ${a.away.count === 1
+          ? tr("Your teacher can see each time you leave the test and for how long (1 time so far).")
+          : tr("Your teacher can see each time you leave the test and for how long ({n} times so far).", { n: a.away.count })}</p><p>${tr("Stay on this tab until you turn it in.")}</p>`,
+          [{ label: tr("Back to the test"), primary: true }]);
       };
-      if (a.lastSeen && Date.now() - a.lastSeen > 20000) record(a.lastSeen, "You closed the test and opened it again.");
+      if (a.lastSeen && Date.now() - a.lastSeen > 20000) record(a.lastSeen, tr("You closed the test and opened it again."));
       const leave = () => { if (since === null) since = Date.now(); };
-      const back = () => { if (since === null) return; const from = since; since = null; record(from, "You switched to another tab or window."); };
+      const back = () => { if (since === null) return; const from = since; since = null; record(from, tr("You switched to another tab or window.")); };
       const onVis = () => (document.hidden ? leave() : back());
       document.addEventListener("visibilitychange", onVis);
       window.addEventListener("blur", leave);
@@ -10595,16 +10998,13 @@ window.SATV_CLUES = {"algebra1-unit2": {"unit": {"key": "algebra1-unit2", "title
         ? `<p>These questions cover a range of reading and writing skills. Each question has one or more passages,
            which may include a table or graph. Read each passage and question carefully, then choose the best answer.</p>
            <p>Every question is multiple choice with four answer choices and one best answer.</p>`
-        : `<p>These questions cover a range of math skills. You may use the calculator on every question.</p>
-           <p><b>Unless a question says otherwise:</b> all variables and expressions represent real numbers;
-           figures are drawn to scale; all figures lie in a plane; and the domain of a function <i>f</i> is the set of
-           all real numbers <i>x</i> for which <i>f</i>(<i>x</i>) is a real number.</p>
-           <p>For multiple-choice questions, choose the one best answer. For student-produced response questions,
-           type your answer in the box. Directions for entering answers appear beside those questions.</p>`;
-      modal(`<h2>Directions</h2>${body}
-        <p style="color:var(--ink-soft);font-size:14px">Time for this ${a.kind === "bank" ? "practice set" : "module"}: ${Math.round(moduleMinutes(test, p) * a.mult)} minutes.
-        Use <b>Back</b> and <b>Next</b> to move between questions, or open the question list at the bottom of the screen.</p>`,
-        [{ label: "Close", primary: true }], () => { a.seenDirections[a.phase] = true; persist(); });
+        : `<p>${tr("These questions cover a range of math skills. You may use the calculator on every question.")}</p>
+           <p>${tr("<b>Unless a question says otherwise:</b> all variables and expressions represent real numbers; figures are drawn to scale; all figures lie in a plane; and the domain of a function <i>f</i> is the set of all real numbers <i>x</i> for which <i>f</i>(<i>x</i>) is a real number.")}</p>
+           <p>${tr("For multiple-choice questions, choose the one best answer. For student-produced response questions, type your answer in the box. Directions for entering answers appear beside those questions.")}</p>`;
+      modal(`<h2>${tr("Directions")}</h2>${body}
+        <p style="color:var(--ink-soft);font-size:14px">${a.kind === "bank" ? tr("Time for this practice set: {n} minutes.", { n: Math.round(moduleMinutes(test, p) * a.mult) }) : `Time for this module: ${Math.round(moduleMinutes(test, p) * a.mult)} minutes.`}
+        ${tr("Use <b>Back</b> and <b>Next</b> to move between questions, or open the question list at the bottom of the screen.")}</p>`,
+        [{ label: tr("Close"), primary: true }], () => { a.seenDirections[a.phase] = true; persist(); });
     }
 
     // ---------- question
@@ -10629,19 +11029,19 @@ window.SATV_CLUES = {"algebra1-unit2": {"unit": {"key": "algebra1-unit2", "title
       const stage = $("#stage");
       flushQ();
       showCalcFor(q.id);
-      $("#qnav-btn").innerHTML = `Question ${i + 1} of ${list.length} <span class="caret">&#9662;</span>`;
+      $("#qnav-btn").innerHTML = `${tr("Question {n} of {m}", { n: i + 1, m: list.length })} <span class="caret">&#9662;</span>`;
       $("#back-btn").disabled = i === 0;
-      $("#next-btn").textContent = "Next";
+      $("#next-btn").textContent = tr("Next");
       if (state.scafQ !== q.id) { state.scafQ = q.id; state.ladder = 0; state.extraClues = []; state.trail = null; }
       const used = (a.scaffolds || {})[q.id] || {};
       const hasScaf = !test.noScaffolds && q.clues && q.clues.length && clueSet(q.unit);
       const head = `<div class="qhead"><span class="qnum">${i + 1}</span>
-        <button class="mark-btn ${a.marked[q.id] ? "on" : ""}" id="mark-btn">${ICON.flag}Mark for Review</button>
+        <button class="mark-btn ${a.marked[q.id] ? "on" : ""}" id="mark-btn">${ICON.flag}${tr("Mark for Review")}</button>
         ${q.problem ? `<span class="qprob">${problemLabel(q)}</span>` : ""}
         <span class="spacer"></span>
-        ${q.stemEsHtml ? `<button class="es-btn ${a.spanish ? "on" : ""}" id="es-btn" title="Show the question in Spanish too" lang="es">Español</button>` : ""}
+        ${q.stemEsHtml ? `<button class="es-btn ${a.spanish ? "on" : ""}" id="es-btn" title="${tr("Show the question in Spanish too")}" lang="es">Español</button>` : ""}
         ${hasScaf ? scaffoldButtons(q, used) : ""}
-        ${q.type === "mcq" || q.type === "multi" ? `<button class="elim-btn ${a.elimMode ? "on" : ""}" id="elim-btn" title="Cross out answer choices">ABC</button>` : ""}</div>
+        ${q.type === "mcq" || q.type === "multi" ? `<button class="elim-btn ${a.elimMode ? "on" : ""}" id="elim-btn" title="${tr("Cross out answer choices")}">ABC</button>` : ""}</div>
         ${hasScaf ? scaffoldBox(q) : ""}`;
       const setStage = html => { stage.innerHTML = q.section === "math" ? scratchWrap(q, html) : html; };
       if (q.section === "rw") {
@@ -10663,7 +11063,7 @@ window.SATV_CLUES = {"algebra1-unit2": {"unit": {"key": "algebra1-unit2", "title
         wireShort(q);
       } else if (q.type === "spr") {
         setStage(`<div class="split" id="split">
-          <div class="pane spr-dirs">${SPR_DIRECTIONS}</div>
+          <div class="pane spr-dirs">${sprDirections()}</div>
           <div class="divider" id="divider"></div>
           <div class="pane">${head}${mathStem(q)}
             ${sprBox(q)}</div></div>`);
@@ -10688,21 +11088,21 @@ window.SATV_CLUES = {"algebra1-unit2": {"unit": {"key": "algebra1-unit2", "title
     // ---------- scratch pad: typed work for each question, saved in a.scratch[questionId]
     // A fixed column beside math questions. Students type math as in the calculator and each line shows as math
     // below; it never calculates. Collapsing it is remembered for the next question and the next test.
-    const SCRATCH_KEYS = [["a/b", "/", "Fraction: type the top, /, then the bottom"], ["x²", "^2", "Squared"], ["xⁿ", "^", "Power"],
-      ["√", "sqrt()", "Square root"], ["|x|", "abs()", "Absolute value"], ["π", "pi", "Pi"], ["≤", "<=", "Less than or equal to"],
-      ["≥", ">=", "Greater than or equal to"], ["≠", "!=", "Not equal to"]];
+    const SCRATCH_KEYS = [["a/b", "/", /*tr*/"Fraction: type the top, /, then the bottom"], ["x²", "^2", /*tr*/"Squared"], ["xⁿ", "^", /*tr*/"Power"],
+      ["√", "sqrt()", /*tr*/"Square root"], ["|x|", "abs()", /*tr*/"Absolute value"], ["π", "pi", /*tr*/"Pi"], ["≤", "<=", /*tr*/"Less than or equal to"],
+      ["≥", ">=", /*tr*/"Greater than or equal to"], ["≠", "!=", /*tr*/"Not equal to"]];
     function scratchWrap(q, html) {
       const text = (a.scratch || {})[q.id] || "";
       return `<div class="qwrap ${store.scratchClosed ? "scratch-closed" : ""}"><div class="qmain">${html}</div>
-        <aside class="scratch" aria-label="Scratch pad">
-          <button class="scratch-open" id="scratch-open" title="Open the scratch pad" aria-label="Open the scratch pad">${ICON.pencil}<span>Scratch pad</span></button>
+        <aside class="scratch" aria-label="${tr("Scratch pad")}">
+          <button class="scratch-open" id="scratch-open" title="${tr("Open the scratch pad")}" aria-label="${tr("Open the scratch pad")}">${ICON.pencil}<span>${tr("Scratch pad")}</span></button>
           <div class="scratch-body">
-            <div class="scratch-head">${ICON.pencil}<b>Scratch pad</b><span class="spacer"></span>
-              <button class="scratch-hide" id="scratch-hide" title="Hide the scratch pad">Hide</button></div>
+            <div class="scratch-head">${ICON.pencil}<b>${tr("Scratch pad")}</b><span class="spacer"></span>
+              <button class="scratch-hide" id="scratch-hide" title="${tr("Hide the scratch pad")}">${tr("Hide")}</button></div>
             <div class="scratch-keys">${SCRATCH_KEYS.map(([label, ins, tip], i) =>
-              `<button type="button" class="scratch-key" data-k="${i}" title="${esc(tip)} (types ${esc(ins)})">${label}</button>`).join("")}</div>
-            <textarea id="scratch-text" spellcheck="false" maxlength="${SCRATCH_MAX}" aria-label="Scratch work for this question"
-              placeholder="Write your key steps here, including what you did on the calculator.&#10;Type math as in the calculator: x^2, sqrt(x), 3/4, <=">${esc(text)}</textarea>
+              `<button type="button" class="scratch-key" data-k="${i}" title="${esc(trk(tip))} ${tr("(types {keys})", { keys: esc(ins) })}">${label}</button>`).join("")}</div>
+            <textarea id="scratch-text" spellcheck="false" maxlength="${SCRATCH_MAX}" aria-label="${tr("Scratch work for this question")}"
+              placeholder="${tr("Write your key steps here, including what you did on the calculator.&#10;Type math as in the calculator: x^2, sqrt(x), 3/4, <=")}">${esc(text)}</textarea>
             <div class="scratch-math" id="scratch-math" aria-live="polite"></div>
           </div>
         </aside></div>`;
@@ -10748,9 +11148,9 @@ window.SATV_CLUES = {"algebra1-unit2": {"unit": {"key": "algebra1-unit2", "title
     // (the hint in everyday words), and opening that reveals Hint. Open steps stack in that order above
     // the question (state.ladder = how many are open). One Close folds the stack and starts the ladder over.
     const SCAF = {
-      clues: { id: "clue-btn", icon: "twine", label: "Clues", title: "Anchor clues for this question" },
-      plain: { id: "plain-btn", icon: "twine", label: "Say it simply", title: "The same idea in everyday words" },
-      hint: { id: "hint-btn", icon: "bulb", label: "Hint", title: "Hint for this question" },
+      clues: { id: "clue-btn", icon: "twine", label: /*tr*/"Clues", title: /*tr*/"Anchor clues for this question" },
+      plain: { id: "plain-btn", icon: "twine", label: /*tr*/"Say it simply", title: /*tr*/"The same idea in everyday words" },
+      hint: { id: "hint-btn", icon: "bulb", label: /*tr*/"Hint", title: /*tr*/"Hint for this question" },
     };
     // A teacher's code can stop the ladder early (test.helpSteps: 1 Clues only, 2 adds Say it simply, 3 all three).
     const STEP_OF = { clues: 1, plain: 2, hint: 3 };
@@ -10758,7 +11158,7 @@ window.SATV_CLUES = {"algebra1-unit2": {"unit": {"key": "algebra1-unit2", "title
     function scaffoldButtons(q, used) {
       return ladderOf(q).slice(0, (state.ladder || 0) + 1).map((k, n) => { const b = SCAF[k];
         return `<button class="scaf-btn ${used[k] ? "used" : ""} ${n < state.ladder ? "on" : ""}" id="${b.id}"
-          title="${b.title}" aria-label="${b.label}">${ICON[b.icon]}<span>${b.label}</span></button>`; }).join("");
+          title="${trk(b.title)}" aria-label="${trk(b.label)}">${ICON[b.icon]}<span>${trk(b.label)}</span></button>`; }).join("");
     }
     function scaffoldBox(q) {
       const open = ladderOf(q).slice(0, state.ladder || 0);
@@ -10767,11 +11167,11 @@ window.SATV_CLUES = {"algebra1-unit2": {"unit": {"key": "algebra1-unit2", "title
       const ids = [...q.clues, ...state.extraClues.filter(id => !q.clues.includes(id))];
       const box = {
         clues: () => `<div class="scaffold clue-box" data-step="clues">
-          <div class="scaf-title">${ICON.twine}Anchor clues for this question<button class="scaf-close">Close</button></div>
+          <div class="scaf-title">${ICON.twine}${tr("Anchor clues for this question")}<button class="scaf-close">${tr("Close")}</button></div>
           ${ids.map(id => state.trail && state.trail[0] === q.unit + ":" + id ? `<div id="trail-host"></div>`
             : clueCard(set, id, !q.clues.includes(id))).join("")}</div>`,
-        plain: () => `<div class="scaffold plain-box" data-step="plain"><div class="scaf-title">${ICON.twine}Said simply</div>${q.plainHtml}</div>`,
-        hint: () => `<div class="scaffold hint-box" data-step="hint"><div class="scaf-title">${ICON.bulb}Hint</div>${q.hintHtml || ""}</div>`,
+        plain: () => `<div class="scaffold plain-box" data-step="plain"><div class="scaf-title">${ICON.twine}${tr("Said simply")}</div>${q.plainHtml}</div>`,
+        hint: () => `<div class="scaffold hint-box" data-step="hint"><div class="scaf-title">${ICON.bulb}${tr("Hint")}</div>${q.hintHtml || ""}</div>`,
       };
       return `<div class="scaffold-stack">${open.map(k => box[k]()).join("")}</div>`;
     }
@@ -10818,7 +11218,7 @@ window.SATV_CLUES = {"algebra1-unit2": {"unit": {"key": "algebra1-unit2", "title
     }
 
     const useText = q => q.html || (q.section === "rw" && q.textOk !== false);
-    const mathStem = q => q.html ? `<div class="stem bank-stem">${q.stemHtml}</div>${a.spanish && q.stemEsHtml ? `<div class="stem bank-stem stem-es" lang="es">${q.stemEsHtml}</div>` : ""}`
+    const mathStem = q => q.html ? `<div class="stem bank-stem"${inEnglish()}>${q.stemHtml}</div>${a.spanish && q.stemEsHtml ? `<div class="stem bank-stem stem-es" lang="es">${q.stemEsHtml}</div>` : ""}`
       : `<div class="stem-imgs">${q.stemImgs.map(n => img(test, n, "Question")).join("")}</div>`;
     function passageHtml(q) {
       if (a.hl[q.id]) return a.hl[q.id];
@@ -10833,7 +11233,7 @@ window.SATV_CLUES = {"algebra1-unit2": {"unit": {"key": "algebra1-unit2", "title
       if (q.type !== "mcq" && q.type !== "multi") return "";
       const elim = a.elim[q.id] || [];
       const multi = q.type === "multi", picked = multi ? G.letters(a.answers[q.id]) : [a.answers[q.id]];
-      return `${multi ? `<p class="multi-note">Select all that apply.${a.spanish && q.stemEsHtml ? ` <span lang="es">Selecciona todas las respuestas correctas.</span>` : ""}</p>` : ""}
+      return `${multi ? `<p class="multi-note">${tr("Select all that apply.")}${a.spanish && q.stemEsHtml && !ES() ? ` <span lang="es">Selecciona todas las respuestas correctas.</span>` : ""}</p>` : ""}
         <div class="choices ${multi ? "multi" : ""} ${q.choiceLayout === "grid" ? "grid" : ""}">${q.choices.map((c, n) => {
         const es = a.spanish && q.choicesEs && q.choicesEs[n], esHtml = es ? `<span class="choice-es" lang="es">${es}</span>` : "";
         // A choice that is only a picture isn't drawn twice: with Español on, the Spanish picture takes its place.
@@ -10849,7 +11249,7 @@ window.SATV_CLUES = {"algebra1-unit2": {"unit": {"key": "algebra1-unit2", "title
         }
         return `<div class="${cls}" data-label="${c.label}">
           <button class="choice-main" ${review ? "disabled" : ""} ${multi ? `role="checkbox" aria-checked="${picked.includes(c.label)}"` : ""}><span class="letter">${c.label}</span><span class="ctext">${content}</span></button>
-          ${!review && a.elimMode ? `<button class="strike-btn" title="Cross out">${elim.includes(c.label) ? "Undo" : c.label}</button>` : ""}
+          ${!review && a.elimMode ? `<button class="strike-btn" title="${tr("Cross out")}">${elim.includes(c.label) ? tr("Undo") : c.label}</button>` : ""}
         </div>`;
       }).join("")}</div>`;
     }
@@ -10880,15 +11280,15 @@ window.SATV_CLUES = {"algebra1-unit2": {"unit": {"key": "algebra1-unit2", "title
 
     // ---------- typed short answer (unit exams): saved as typed; the teacher scores it
     function shortBox(q) {
-      return `<div class="short-box"><label for="short" class="note">Type your answer and explain your reasoning.${a.spanish && q.stemEsHtml ? ` <span lang="es">Escribe tu respuesta y explica tu razonamiento.</span>` : ""}</label>
-        <textarea id="short" maxlength="${SHORT_MAX}" spellcheck="true" aria-label="Your answer">${esc(a.answers[q.id] || "")}</textarea>
+      return `<div class="short-box"><label for="short" class="note">${tr("Type your answer and explain your reasoning.")}${a.spanish && q.stemEsHtml && !ES() ? ` <span lang="es">Escribe tu respuesta y explica tu razonamiento.</span>` : ""}</label>
+        <textarea id="short" maxlength="${SHORT_MAX}" spellcheck="true" aria-label="${tr("Your answer")}">${esc(a.answers[q.id] || "")}</textarea>
         <div class="note" id="short-left"></div></div>`;
     }
     function wireShort(q) {
       const ta = $("#short");
       let saveT = null;
       const keep = () => { a.answers[q.id] = ta.value.trim() ? ta.value : undefined; persist(); };
-      const left = () => { const n = SHORT_MAX - ta.value.length; $("#short-left").textContent = n < 200 ? `${n} characters left` : ""; };
+      const left = () => { const n = SHORT_MAX - ta.value.length; $("#short-left").textContent = n < 200 ? tr("{n} characters left", { n }) : ""; };
       ta.oninput = () => { clearTimeout(saveT); saveT = setTimeout(keep, 400); left(); };
       ta.onblur = () => { clearTimeout(saveT); keep(); };
       cleanupQ.push(() => { if (saveT) { clearTimeout(saveT); keep(); } });
@@ -10897,20 +11297,20 @@ window.SATV_CLUES = {"algebra1-unit2": {"unit": {"key": "algebra1-unit2", "title
 
     // ---------- drawing on a grid (unit exams, PLAN-nightly D; app/drawing.js): points and lines snap to grid
     // points, the pen draws freely; Undo, Clear (Undo brings it back), an optional note. The teacher scores it.
-    const DRAW_TOOLS = [["point", "Point"], ["line", "Line"], ["pen", "Pen"]];
+    const DRAW_TOOLS = [["point", /*tr*/"Point"], ["line", /*tr*/"Line"], ["pen", /*tr*/"Pen"]];
     const drawTool = () => state.drawTool || "point";
     function drawBox(q) {
       const D = window.SATV_DRAW, o = D.parse(a.answers[q.id]), t = drawTool();
       return `<div class="draw-box" id="draw-box">
-        <div class="draw-tools" role="toolbar" aria-label="Drawing tools">
-          ${DRAW_TOOLS.map(([k, l]) => `<button type="button" class="draw-tool ${t === k ? "on" : ""}" data-tool="${k}" aria-pressed="${t === k}">${l}</button>`).join("")}
+        <div class="draw-tools" role="toolbar" aria-label="${tr("Drawing tools")}">
+          ${DRAW_TOOLS.map(([k, l]) => `<button type="button" class="draw-tool ${t === k ? "on" : ""}" data-tool="${k}" aria-pressed="${t === k}">${trk(l)}</button>`).join("")}
           <span class="spacer"></span>
-          <button type="button" class="draw-act" id="draw-undo">Undo</button>
-          <button type="button" class="draw-act" id="draw-clear">Clear</button></div>
+          <button type="button" class="draw-act" id="draw-undo">${tr("Undo")}</button>
+          <button type="button" class="draw-act" id="draw-clear">${tr("Clear")}</button></div>
         <div class="draw-surface" id="draw-surface">${q.figureHtml || ""}${D.layer(q.grid, D.marks(q.grid, o))}</div>
         <div class="note draw-msg" id="draw-msg" aria-live="polite"></div>
-        <label for="draw-note" class="note">${esc(q.noteLabel || "Notes (optional):")}${a.spanish && q.stemEsHtml ? ` <span lang="es">${esc(q.noteLabelEs || "Notas (opcional):")}</span>` : ""}</label>
-        <textarea id="draw-note" maxlength="${D.NOTE_MAX}" spellcheck="true" aria-label="Notes">${esc(o.n)}</textarea></div>`;
+        <label for="draw-note" class="note">${esc(ES() && q.noteLabelEs || q.noteLabel || tr("Notes (optional):"))}${a.spanish && q.stemEsHtml && !ES() ? ` <span lang="es">${esc(q.noteLabelEs || "Notas (opcional):")}</span>` : ""}</label>
+        <textarea id="draw-note" maxlength="${D.NOTE_MAX}" spellcheck="true" aria-label="${tr("Notes")}">${esc(o.n)}</textarea></div>`;
     }
     function wireDraw(q) {
       const D = window.SATV_DRAW, g = q.grid, svg = document.querySelector("#draw-surface .draw-layer"), note = $("#draw-note");
@@ -10919,9 +11319,9 @@ window.SATV_CLUES = {"algebra1-unit2": {"unit": {"key": "algebra1-unit2", "title
       const PEN_GAP = 3;   // screen pixels between two points of a pen stroke
       let lastPx = null, gap = PEN_GAP;
       const msg = t => { $("#draw-msg").textContent = t || ""; };
-      const hint = () => ({ point: "Tap a grid point to put a point there.",
-        line: pending ? "Now tap a second grid point: the line goes through both." : "Tap a grid point, then a second one: the line goes through both.",
-        pen: "Drag to draw freely." })[drawTool()];
+      const hint = () => ({ point: tr("Tap a grid point to put a point there."),
+        line: pending ? tr("Now tap a second grid point: the line goes through both.") : tr("Tap a grid point, then a second one: the line goes through both."),
+        pen: tr("Drag to draw freely.") })[drawTool()];
       const save = () => { a.answers[q.id] = D.dump(o) || undefined; persist(); };
       const f = v => Math.round(v * 10) / 10;
       const paint = () => {
@@ -10950,7 +11350,7 @@ window.SATV_CLUES = {"algebra1-unit2": {"unit": {"key": "algebra1-unit2", "title
       const near = ([x, y]) => x >= g.x[0] - (g.xs || 1) / 2 && x <= g.x[1] + (g.xs || 1) / 2 && y >= g.y[0] - (g.ys || 1) / 2 && y <= g.y[1] + (g.ys || 1) / 2;
       const add = m => {
         const next = { d: [...o.d, m], n: o.n };
-        if (!D.fits(next)) { msg("The drawing is full. Undo or Clear to draw more."); return false; }
+        if (!D.fits(next)) { msg(tr("The drawing is full. Undo or Clear to draw more.")); return false; }
         o = next; cleared = null; save(); return true;
       };
       const clampPt = ([x, y]) => [Math.round(100 * Math.min(g.x[1], Math.max(g.x[0], x))) / 100, Math.round(100 * Math.min(g.y[1], Math.max(g.y[0], y))) / 100];
@@ -11014,7 +11414,7 @@ window.SATV_CLUES = {"algebra1-unit2": {"unit": {"key": "algebra1-unit2", "title
       };
       $("#draw-clear").onclick = () => {
         pending = hover = null;
-        if (o.d.length) { cleared = o.d; o = { d: [], n: o.n }; save(); msg("Cleared. Undo brings the drawing back."); }
+        if (o.d.length) { cleared = o.d; o = { d: [], n: o.n }; save(); msg(tr("Cleared. Undo brings the drawing back.")); }
         paint();
       };
       const keepNote = () => { o = { d: o.d, n: note.value.slice(0, D.NOTE_MAX) }; save(); };
@@ -11026,17 +11426,17 @@ window.SATV_CLUES = {"algebra1-unit2": {"unit": {"key": "algebra1-unit2", "title
     // ---------- student-produced response
     function sprBox(q) {
       const v = a.answers[q.id] || "";
-      return `<div class="spr-box"><input id="spr" type="text" inputmode="text" enterkeyhint="done" autocomplete="off" autocorrect="off" autocapitalize="off" spellcheck="false" maxlength="6" value="${esc(v)}" aria-label="Your answer">
-        <span class="spr-keys"><button class="spr-key" data-k="-" title="Make negative">&minus;</button><button class="spr-key" data-k="/" title="Fraction bar">/</button><button class="spr-key" data-k="." title="Decimal point">.</button></span>
+      return `<div class="spr-box"><input id="spr" type="text" inputmode="text" enterkeyhint="done" autocomplete="off" autocorrect="off" autocapitalize="off" spellcheck="false" maxlength="6" value="${esc(v)}" aria-label="${tr("Your answer")}">
+        <span class="spr-keys"><button class="spr-key" data-k="-" title="${tr("Make negative")}">&minus;</button><button class="spr-key" data-k="/" title="${tr("Fraction bar")}">/</button><button class="spr-key" data-k="." title="${tr("Decimal point")}">.</button></span>
         <div class="err" id="spr-err"></div>
-        <div class="spr-preview">Answer preview: <span id="spr-prev"></span></div></div>`;
+        <div class="spr-preview">${tr("Answer preview:")} <span id="spr-prev"></span></div></div>`;
     }
     function wireSpr(q) {
       const inp = $("#spr");
       const paint = () => {
         const v = inp.value.trim();
         const chk = G.validEntry(v);
-        $("#spr-err").textContent = v && !chk.ok ? chk.reason : "";
+        $("#spr-err").textContent = v && !chk.ok ? trk(chk.reason) : "";
         const p = G.preview(v);
         $("#spr-prev").innerHTML = !v ? "" : p.kind === "fraction"
           ? `${esc(p.sign)}<span class="frac"><span>${esc(p.num || " ")}</span><span>${esc(p.den || " ")}</span></span>`
@@ -11121,12 +11521,12 @@ window.SATV_CLUES = {"algebra1-unit2": {"unit": {"key": "algebra1-unit2", "title
       const list = qs();
       const pop = document.createElement("div");
       pop.className = "popover"; pop.id = "qnav-pop";
-      pop.innerHTML = `<h3>${a.kind === "bank" ? esc(a.title)
-        : `Section ${phase().section === "rw" ? 1 : 2}, Module ${phase().module}: ${SECTION_NAME[phase().section]}`} Questions</h3>
-        <div class="legend"><span>&#9679; Current</span><span>&#9633; Unanswered</span><span style="color:var(--mark)">&#9873; For Review</span></div>
+      pop.innerHTML = `<h3>${a.kind === "bank" ? tr("{title} Questions", { title: esc(a.title) })
+        : `Section ${phase().section === "rw" ? 1 : 2}, Module ${phase().module}: ${SECTION_NAME[phase().section]} Questions`}</h3>
+        <div class="legend"><span>&#9679; ${tr("Current")}</span><span>&#9633; ${tr("Unanswered")}</span><span style="color:var(--mark)">&#9873; ${tr("For Review")}</span></div>
         <div class="qgrid">${list.map((q, i) => `<button class="qcell ${answered(q) ? "answered" : ""} ${a.marked[q.id] ? "marked" : ""}
           ${!a.onReview[a.phase] && i === a.qIdx[a.phase] ? "current" : ""}" data-i="${i}">${i + 1}</button>`).join("")}</div>
-        <div class="center"><button class="btn" id="go-review">Go to Review Page</button></div>`;
+        <div class="center"><button class="btn" id="go-review">${tr("Go to Review Page")}</button></div>`;
       $("#stage").appendChild(pop);
       $$(".qcell", pop).forEach(b => b.onclick = () => { a.onReview[a.phase] = false; a.qIdx[a.phase] = Number(b.dataset.i); state.navOpen = false; persist(); renderQuestion(); paintNav(); });
       $("#go-review").onclick = () => { state.navOpen = false; paintNav(); a.onReview[a.phase] = true; persist(); renderReviewPage(); };
@@ -11159,25 +11559,24 @@ window.SATV_CLUES = {"algebra1-unit2": {"unit": {"key": "algebra1-unit2", "title
       const list = qs();
       const open = list.filter(q => !answered(q)).length;
       const marked = list.filter(q => a.marked[q.id]).length;
-      $("#qnav-btn").innerHTML = `Review <span class="caret">&#9662;</span>`;
+      $("#qnav-btn").innerHTML = `${tr("Review##page")} <span class="caret">&#9662;</span>`;
       $("#back-btn").disabled = false;
-      $("#next-btn").textContent = "Submit module";
+      $("#next-btn").textContent = tr("Submit module");
       $("#stage").innerHTML = `<div class="single"><div class="review-page">
-        <h2>Check your work</h2>
-        <p>Until time runs out, you can go back to any question in this module. When you're ready, choose <b>Submit module</b>.
-        You can't return to this module after you submit it.</p>
+        <h2>${tr("Check your work")}</h2>
+        <p>${tr("Until time runs out, you can go back to any question in this module. When you're ready, choose <b>Submit module</b>. You can't return to this module after you submit it.")}</p>
         <div class="card">
-          <h3 style="margin-top:0">${esc(modLabel(a, phase()))} Questions</h3>
-          <div class="legend" style="justify-content:flex-start"><span>${list.length - open} answered</span><span>${open} unanswered</span><span>${marked} marked for review</span></div>
+          <h3 style="margin-top:0">${tr("{title} Questions", { title: esc(modLabel(a, phase())) })}</h3>
+          <div class="legend" style="justify-content:flex-start"><span>${tr("{n} answered", { n: list.length - open })}</span><span>${tr("{n} unanswered", { n: open })}</span><span>${tr("{n} marked for review", { n: marked })}</span></div>
           <div class="qgrid">${list.map((q, i) => `<button class="qcell ${answered(q) ? "answered" : ""} ${a.marked[q.id] ? "marked" : ""}" data-i="${i}">${i + 1}</button>`).join("")}</div>
         </div></div></div>`;
       $$(".qcell").forEach(b => b.onclick = () => { a.onReview[a.phase] = false; a.qIdx[a.phase] = Number(b.dataset.i); persist(); renderQuestion(); });
     }
     function confirmSubmit() {
       const open = qs().filter(q => !answered(q)).length;
-      modal(`<h2>Submit this module?</h2><p>${open ? `You have <b>${open}</b> unanswered question${open > 1 ? "s" : ""}. ` : ""}
-        After you submit, you can't come back to this module.</p>`,
-        [{ label: "Keep working" }, { label: "Submit module", primary: true, action: nextPhase }]);
+      modal(`<h2>${tr("Submit this module?")}</h2><p>${open ? (open > 1 ? tr("You have <b>{n}</b> unanswered questions.", { n: open }) : tr("You have <b>1</b> unanswered question.")) + " " : ""}
+        ${tr("After you submit, you can't come back to this module.")}</p>`,
+        [{ label: tr("Keep working") }, { label: tr("Submit module"), primary: true, action: nextPhase }]);
     }
 
     function nextPhase() {
@@ -11241,9 +11640,9 @@ window.SATV_CLUES = {"algebra1-unit2": {"unit": {"key": "algebra1-unit2", "title
         return;
       }
       const w = Math.min(640, innerWidth - 16);
-      calcPanel = floating("Calculator", w, Math.min(560, innerHeight - 100), 16, 80, body => {
+      calcPanel = floating(tr("Calculator"), w, Math.min(560, innerHeight - 100), 16, 80, body => {
         body.innerHTML = `<div class="calc-host" id="calc"></div>`;
-        if (!window.Graphite) { $("#calc").innerHTML = `<div style="padding:18px">The calculator couldn't load on this page.</div>`; return; }
+        if (!window.Graphite) { $("#calc").innerHTML = `<div style="padding:18px">${tr("The calculator couldn't load on this page.")}</div>`; return; }
         calc = { api: window.Graphite.mount($("#calc"), { keypad: "auto", state: calcStates()[calcQ] || BLANK_CALC, onChange: calcChanged }) };
       }, () => { calcPanel.style.display = "none"; $("#tool-calc")?.classList.remove("on"); }, true);
       $("#tool-calc").classList.add("on");
@@ -11255,7 +11654,7 @@ window.SATV_CLUES = {"algebra1-unit2": {"unit": {"key": "algebra1-unit2", "title
     }
     function toggleRef() {
       if (refPanel) { refPanel.remove(); refPanel = null; $("#tool-ref").classList.remove("on"); return; }
-      refPanel = floating("Reference", Math.min(470, innerWidth - 16), Math.min(520, innerHeight - 100), window.innerWidth - 500, 80, body => { body.innerHTML = window.SATV_REFERENCE; },
+      refPanel = floating(tr("Reference"), Math.min(470, innerWidth - 16), Math.min(520, innerHeight - 100), window.innerWidth - 500, 80, body => { body.innerHTML = refHtml(); },
         () => { refPanel.remove(); refPanel = null; $("#tool-ref")?.classList.remove("on"); });
       $("#tool-ref").classList.add("on");
     }
@@ -11267,7 +11666,7 @@ window.SATV_CLUES = {"algebra1-unit2": {"unit": {"key": "algebra1-unit2", "title
       el.className = "floating";
       Object.assign(el.style, { width: w + "px", height: h + "px", left: Math.max(8, x) + "px", top: y + "px" });
       el.innerHTML = `<div class="fhead">${esc(title)}<span class="spacer"></span>
-        ${expandable ? `<button data-act="grow">Expand</button>` : ""}<button data-act="close">Close</button></div><div class="fbody"></div>`;
+        ${expandable ? `<button data-act="grow">${tr("Expand")}</button>` : ""}<button data-act="close">${tr("Close")}</button></div><div class="fbody"></div>`;
       document.body.appendChild(el);
       fill(el.querySelector(".fbody"));
       el.querySelector('[data-act="close"]').onclick = onClose;
@@ -11275,7 +11674,7 @@ window.SATV_CLUES = {"algebra1-unit2": {"unit": {"key": "algebra1-unit2", "title
       if (grow) grow.onclick = () => {
         const big = el.dataset.big === "1";
         Object.assign(el.style, big ? { width: w + "px", height: h + "px" } : { width: Math.min(900, innerWidth - 40) + "px", height: (innerHeight - 160) + "px" });
-        el.dataset.big = big ? "0" : "1"; grow.textContent = big ? "Expand" : "Shrink";
+        el.dataset.big = big ? "0" : "1"; grow.textContent = big ? tr("Expand") : tr("Shrink");
         if (calc) calc.api.redraw();
       };
       const head = el.querySelector(".fhead");
@@ -11318,17 +11717,21 @@ window.SATV_CLUES = {"algebra1-unit2": {"unit": {"key": "algebra1-unit2", "title
   }
 
 
-  const SPR_DIRECTIONS = `
-    <h3>Entering your answer</h3>
+  // The reference sheet (reference.js) with its few words in the student's language.
+  const REF_WORDS = [/*tr*/"Special right triangle", /*tr*/"A circle has 360 degrees of arc.", /*tr*/"A circle has 2&pi; radians of arc.", /*tr*/"The angles of a triangle add up to 180 degrees."];
+  const refHtml = () => REF_WORDS.reduce((html, w) => html.split(w).join(trk(w)), window.SATV_REFERENCE);
+
+  const sprDirections = () => `
+    <h3>${tr("Entering your answer")}</h3>
     <ul>
-      <li>If you find more than one correct answer, enter only one.</li>
-      <li>You can enter up to 5 characters for a positive answer and up to 6 characters (including the negative sign) for a negative answer.</li>
-      <li>If your answer is a fraction that doesn't fit, enter its decimal form instead.</li>
-      <li>If your answer is a decimal that doesn't fit, cut it off or round it at the fourth digit.</li>
-      <li>Write a mixed number such as 3&frac12; as an improper fraction (7/2) or a decimal (3.5).</li>
-      <li>Don't enter symbols such as a percent sign, comma, or dollar sign.</li>
+      <li>${tr("If you find more than one correct answer, enter only one.")}</li>
+      <li>${tr("You can enter up to 5 characters for a positive answer and up to 6 characters (including the negative sign) for a negative answer.")}</li>
+      <li>${tr("If your answer is a fraction that doesn't fit, enter its decimal form instead.")}</li>
+      <li>${tr("If your answer is a decimal that doesn't fit, cut it off or round it at the fourth digit.")}</li>
+      <li>${tr("Write a mixed number such as 3&frac12; as an improper fraction (7/2) or a decimal (3.5).")}</li>
+      <li>${tr("Don't enter symbols such as a percent sign, comma, or dollar sign.")}</li>
     </ul>
-    <table><tr><th>Answer</th><th>Acceptable ways to enter it</th><th>Not accepted</th></tr>
+    <table><tr><th>${tr("Answer")}</th><th>${tr("Acceptable ways to enter it")}</th><th>${tr("Not accepted")}</th></tr>
       <tr><td>3.5</td><td>3.5 &nbsp; 3.50 &nbsp; 7/2</td><td>31/2 &nbsp; 3 1/2</td></tr>
       <tr><td>2/3</td><td>2/3 &nbsp; .6666 &nbsp; .6667 &nbsp; 0.666 &nbsp; 0.667</td><td>0.66 &nbsp; .66 &nbsp; 0.67 &nbsp; .67</td></tr>
       <tr><td>&minus;1/3</td><td>&minus;1/3 &nbsp; &minus;.3333 &nbsp; &minus;0.333</td><td>&minus;.33 &nbsp; &minus;0.33</td></tr>
@@ -11355,7 +11758,7 @@ window.SATV_CLUES = {"algebra1-unit2": {"unit": {"key": "algebra1-unit2", "title
   }
 
   // Unit exams: "Problem 3, part b" (docs/PLAN-unit-exams.md 2b).
-  const problemLabel = q => `Problem ${q.problem}${q.part ? `, part ${q.part}` : ""}`;
+  const problemLabel = q => q.part ? tr("Problem {n}, part {p}", { n: q.problem, p: q.part }) : tr("Problem {n}", { n: q.problem });
   // The key as text: a letter, "A, C" for select-all, accepted entries, or nothing for a short answer.
   const keyText = q => q.type === "short" || q.type === "draw" ? "" : q.type === "multi" ? G.letters(q.answer).join(", ")
     : Array.isArray(q.answer) ? q.answer.join(" or ") : q.answer;
@@ -11381,8 +11784,8 @@ window.SATV_CLUES = {"algebra1-unit2": {"unit": {"key": "algebra1-unit2", "title
   }
   function scoreLine(a) {
     if (a.summary?.total) return `${a.summary.total} (R&W ${a.summary.rw}, Math ${a.summary.math})`;
-    if (a.summary?.raw) return a.summary.raw;
-    return "Finished";
+    const raw = a.summary?.raw || "Finished", right = /^(\S+) correct$/.exec(raw);   // kept in English in this browser
+    return right ? tr("{n} correct", { n: right[1] }) : trk(raw);
   }
 
   // ============================================================ RESULTS
@@ -11398,7 +11801,7 @@ window.SATV_CLUES = {"algebra1-unit2": {"unit": {"key": "algebra1-unit2", "title
       else if (a.kind === "bank") a.summary = { raw: `${t.mods[0].right}/${t.mods[0].total} correct` };
       else a.summary = { raw: t.mods.map(m => `${planLabel(m)}: ${m.right}/${m.total}`).join("; ") };
       save();
-      document.title = "Results | Amateur Exam";
+      document.title = `${tr("Results")} | Amateur Exam`;
       const skills = {};
       t.mods.flatMap(m => m.list).forEach(q => {
         if (!q.skill) return;
@@ -11426,28 +11829,28 @@ window.SATV_CLUES = {"algebra1-unit2": {"unit": {"key": "algebra1-unit2", "title
       const nClues = allQs.filter(q => usedScaf[q.id]?.clues).length, nHints = allQs.filter(q => usedScaf[q.id]?.hint).length,
         nPlain = allQs.filter(q => usedScaf[q.id]?.plain).length, nBack = allQs.filter(q => usedScaf[q.id]?.back).length;
       const bar = v => `<td>${v.right}/${v.total}</td><td><div class="bar"><i style="width:${(100 * v.right / v.total).toFixed(0)}%"></i></div></td>`;
-      const lessonTable = byLesson ? `<h2>By lesson</h2><div class="card"><table class="skills">
-          <tr><th>Lesson</th><th>Correct</th><th></th><th>Help opened</th></tr>
+      const lessonTable = byLesson ? `<h2>${tr("By lesson")}</h2><div class="card"><table class="skills">
+          <tr><th>${tr("Lesson")}</th><th>${tr("Correct")}</th><th></th><th>${tr("Help opened")}</th></tr>
           ${[...byLesson].map(([code, v]) => { const b = bankOf(code);
             return `<tr><td>${esc(b ? `${b.lessonShort}: ${b.title}` : code)}</td>${bar(v)}<td>${v.opened}</td></tr>`; }).join("")}
           </table></div>` : "";
-      const clueTable = byClue && byClue.size ? `<h2>By anchor clue</h2><div class="card"><table class="skills">
-          <tr><th>Anchor clue</th><th>Correct</th><th></th><th>Help opened</th></tr>
+      const clueTable = byClue && byClue.size ? `<h2>${tr("By anchor clue")}</h2><div class="card"><table class="skills">
+          <tr><th>${tr("Anchor clue")}</th><th>${tr("Correct")}</th><th></th><th>${tr("Help opened")}</th></tr>
           ${[...byClue].filter(([id]) => set.byId[id]).sort((x, y) => set.byId[x[0]].n - set.byId[y[0]].n).map(([id, v]) =>
             `<tr><td>${set.byId[id].n}. ${esc(set.byId[id].title)}</td>${bar(v)}<td>${v.opened}</td></tr>`).join("")}
-          </table><p class="note" style="margin:8px 0 0">A question that uses two clues counts under both.</p></div>` : "";
+          </table><p class="note" style="margin:8px 0 0">${tr("A question that uses two clues counts under both.")}</p></div>` : "";
       const rv = test.review ?? 2;   // a test code can limit what students see afterward
       app.innerHTML = `<div class="results">
         <div class="row" style="justify-content:space-between">
-          <div><h1 style="margin:0">${esc(a.title)}</h1><div style="color:var(--ink-soft)">${esc(a.student)} &middot; ${new Date(a.startedAt).toLocaleString()}</div></div>
-          <button class="btn" id="home-btn">Back to home</button></div>
+          <div><h1 style="margin:0">${esc(a.title)}</h1><div style="color:var(--ink-soft)">${esc(a.student)} &middot; ${new Date(a.startedAt).toLocaleString(LOC())}</div></div>
+          <button class="btn" id="home-btn">${tr("Back to home")}</button></div>
         ${canTurnIn(a) ? `<div class="card turnin ${a.sentAt ? "sent" : ""}"><div>
-            <b>${a.sentAt ? "Turned in" : "Turn in your results"}</b><br>
-            <span class="note">${a.savedAt ? `Saved ${esc(new Date(a.savedAt).toLocaleString())}. Your teacher has your answers.`
-              : a.sentAt ? `Sent ${esc(new Date(a.sentAt).toLocaleString())}. If the new tab didn't say “Turned in,” send it again.`
-              : "Your teacher gets your score and answers. A new tab opens and should say “Turned in.”"}</span></div>
-            <button class="btn ${a.sentAt ? "" : "gold"}" id="turnin-btn">${a.sentAt ? "Send again" : "Turn in"}</button></div>` : ""}
-        ${rv === 0 ? `<div class="card"><p style="margin:0">You finished this set. Your teacher will share how you did.</p></div>` : `
+            <b>${a.sentAt ? tr("Turned in") : tr("Turn in your results")}</b><br>
+            <span class="note">${a.savedAt ? tr("Saved {when}. Your teacher has your answers.", { when: esc(new Date(a.savedAt).toLocaleString(LOC())) })
+              : a.sentAt ? tr("Sent {when}. If the new tab didn't say “Turned in,” send it again.", { when: esc(new Date(a.sentAt).toLocaleString(LOC())) })
+              : tr("Your teacher gets your score and answers. A new tab opens and should say “Turned in.”")}</span></div>
+            <button class="btn ${a.sentAt ? "" : "gold"}" id="turnin-btn">${a.sentAt ? tr("Send again") : tr("Turn in")}</button></div>` : ""}
+        ${rv === 0 ? `<div class="card"><p style="margin:0">${tr("You finished this set. Your teacher will share how you did.")}</p></div>` : `
         ${t.full && s.rw.score ? `<div class="scorebox">
           <div class="score"><div class="n">${s.rw.score + s.math.score}</div><div class="l">Estimated total score</div>
             <div class="r">range ${s.rw.range[0] + s.math.range[0]}&ndash;${s.rw.range[1] + s.math.range[1]}</div></div>
@@ -11456,25 +11859,26 @@ window.SATV_CLUES = {"algebra1-unit2": {"unit": {"key": "algebra1-unit2", "title
         </div>
         <p class="note" style="margin-top:4px">Unofficial estimate from the score conversion table for this practice test.${test.scoreTableNote ? " " + esc(test.scoreTableNote) : ""}</p>`
         : a.kind === "bank" ? `<div class="scorebox one"><div class="score"><div class="n">${t.mods[0].right}<small>/${t.mods[0].total}</small></div>
-            <div class="l">Questions correct</div><div class="r">${esc(test.course)} &middot; ${esc(test.lesson)}</div>
-            ${set ? `<div class="r">Clues opened on ${nClues} &middot; hint on ${nHints} &middot; said simply on ${nPlain} question${nPlain === 1 ? "" : "s"}${nBack ? ` &middot; went back to earlier clues on ${nBack}` : ""}</div>` : ""}</div></div>`
+            <div class="l">${tr("Questions correct")}</div><div class="r">${esc(test.course)} &middot; ${esc(test.lessonLine ? test.lessonLine() : test.lesson)}</div>
+            ${set ? `<div class="r">${nPlain === 1 ? tr("Clues opened on {c} &middot; hint on {h} &middot; said simply on {p} question", { c: nClues, h: nHints, p: nPlain })
+              : tr("Clues opened on {c} &middot; hint on {h} &middot; said simply on {p} questions", { c: nClues, h: nHints, p: nPlain })}${nBack ? ` &middot; ${tr("went back to earlier clues on {n}", { n: nBack })}` : ""}</div>` : ""}</div></div>`
         : `<p>${t.mods.map(m => `<b>${planLabel(m)}:</b> ${m.right} of ${m.total} correct`).join("<br>")}</p>`}
-        ${t.mods.map(m => `<h2>${a.kind === "bank" ? "Questions" : planLabel(m)} <span style="font-weight:400;font-size:15px;color:var(--ink-soft)">${m.right}/${m.total}</span></h2>
+        ${t.mods.map(m => `<h2>${a.kind === "bank" ? tr("Questions") : planLabel(m)} <span style="font-weight:400;font-size:15px;color:var(--ink-soft)">${m.right}/${m.total}</span></h2>
           <div class="qresults">${m.list.map((q, i) => {
             const r = a.answers[q.id];
             const pt = G.points(q, r);
             const cls = r === undefined || r === "" ? "blank" : pt === null ? "toscore" : pt === 1 ? "right" : pt > 0 ? "part" : "wrong";
             const sc = anyScaf(q.id);
-            return `<button class="qres ${cls}" data-q="${q.id}" title="Question ${i + 1}${sc ? " (help opened)" : ""}">${i + 1}${sc ? `<i class="sc-dot"></i>` : ""}</button>`;
+            return `<button class="qres ${cls}" data-q="${q.id}" title="${tr("Question {n}", { n: i + 1 })}${sc ? " " + tr("(help opened)") : ""}">${i + 1}${sc ? `<i class="sc-dot"></i>` : ""}</button>`;
           }).join("")}</div>`).join("")}
-        ${Object.keys(skills).length ? `<h2>${a.kind === "bank" ? "Skills" : "Reading and Writing skills"}</h2><div class="card"><table class="skills">
-          <tr><th>Domain</th><th>Skill</th><th>Correct</th><th></th></tr>
+        ${Object.keys(skills).length ? `<h2>${a.kind === "bank" ? tr("Skills") : "Reading and Writing skills"}</h2><div class="card"><table class="skills">
+          <tr><th>${tr("Domain")}</th><th>${tr("Skill")}</th><th>${tr("Correct")}</th><th></th></tr>
           ${Object.entries(skills).sort().map(([k, v]) => { const [d, sk] = k.split("|"); return `<tr><td>${esc(d)}</td><td>${esc(sk)}</td>
             <td>${v.right}/${v.total}</td><td><div class="bar"><i style="width:${(100 * v.right / v.total).toFixed(0)}%"></i></div></td></tr>`; }).join("")}
           </table></div>` : ""}
         ${lessonTable}${clueTable}
-        <p class="note">Green is correct, red is incorrect, grey is unanswered.${t.mods.some(m => m.list.some(q => q.type === "multi" || q.type === "short" || q.type === "draw")) ? " Orange is partly correct; purple is scored by your teacher." : ""}${set ? " A gold dot means the clues, the hint or the simple version was opened." : ""}
-          ${rv === 2 ? "Select a question to see the answer and explanation." : "Your teacher will go over the answers."}</p>`}
+        <p class="note">${tr("Green is correct, red is incorrect, grey is unanswered.")}${t.mods.some(m => m.list.some(q => q.type === "multi" || q.type === "short" || q.type === "draw")) ? " " + tr("Orange is partly correct; purple is scored by your teacher.") : ""}${set ? " " + tr("A gold dot means the clues, the hint or the simple version was opened.") : ""}
+          ${rv === 2 ? tr("Select a question to see the answer and explanation.") : tr("Your teacher will go over the answers.")}</p>`}
       </div>`;
       $("#home-btn").onclick = home;
       const tb = $("#turnin-btn");
@@ -11482,7 +11886,7 @@ window.SATV_CLUES = {"algebra1-unit2": {"unit": {"key": "algebra1-unit2", "title
       if (rv === 2) $$(".qres").forEach(b => b.onclick = () => reviewQuestion(a, test, test.questions.find(q => q.id === b.dataset.q)));
       else $$(".qres").forEach(b => { b.disabled = true; b.style.cursor = "default"; });
       mustTurnIn(a, test);
-    }).catch(err => { home(); notice("Something went wrong", err.message); });
+    }).catch(err => { home(); notice(tr("Something went wrong"), err.message); });
   }
 
   // A set scored by the teacher's Sheet: this page has no answers, so it shows what was answered and the Turn in
@@ -11490,30 +11894,29 @@ window.SATV_CLUES = {"algebra1-unit2": {"unit": {"key": "algebra1-unit2", "title
   function sheetResults(a, test) {
     const list = test.questions;
     const done = list.filter(q => a.answers[q.id] !== undefined && a.answers[q.id] !== "").length;
-    a.summary = { raw: a.sentAt ? "Turned in: your teacher's Sheet scores it" : test.review ? "Finished: turn in to get your score" : "Finished: not turned in yet" };
+    a.summary = { raw: a.sentAt ? /*tr*/"Turned in: your teacher's Sheet scores it" : test.review ? /*tr*/"Finished: turn in to get your score" : /*tr*/"Finished: not turned in yet" };
     save();
-    document.title = "Finished | Amateur Exam";
+    document.title = `${tr("Finished")} | Amateur Exam`;
     app.innerHTML = `<div class="results">
       <div class="row" style="justify-content:space-between">
-        <div><h1 style="margin:0">${esc(a.title)}</h1><div style="color:var(--ink-soft)">${esc(a.student)} &middot; ${new Date(a.startedAt).toLocaleString()}</div></div>
-        <button class="btn" id="home-btn">Back to home</button></div>
-      ${canTurnIn(a) ? `<div class="card turnin ${a.sentAt ? "sent" : ""}"><div>
-          <b>${a.sentAt ? "Turned in" : "Turn in your test"}</b><br>
-          <span class="note">${a.savedAt ? `Saved ${esc(new Date(a.savedAt).toLocaleString())}. Your teacher has your answers.`
-            : a.sentAt ? `Sent ${esc(new Date(a.sentAt).toLocaleString())}. If the new tab didn't say “Turned in,” send it again.`
-            : `A new tab opens and should say “Turned in.”${test.review ? " It shows your score." : ""}`}</span></div>
-          <button class="btn ${a.sentAt ? "" : "gold"}" id="turnin-btn">${a.savedAt && seesScore(test) ? "See your score" : a.sentAt ? "Send again" : "Turn in"}</button></div>` : ""}
-      <div class="card"><p style="margin:0">You answered ${done} of ${list.length} questions. Your teacher's Sheet scores this test,
-        so this page doesn't hold the answers. ${test.review === 0 ? "Your teacher will share how you did."
-          : a.savedAt ? "Choose See your score: it opens in a new tab."
-          : test.review === 1 ? "Your score appears in the tab that opens when you turn it in."
-          : "Your score and each question's answer appear in the tab that opens when you turn it in."}</p></div>
-      <h2>Questions</h2>
+        <div><h1 style="margin:0">${esc(a.title)}</h1><div style="color:var(--ink-soft)">${esc(a.student)} &middot; ${new Date(a.startedAt).toLocaleString(LOC())}</div></div>
+        <button class="btn" id="home-btn">${tr("Back to home")}</button></div>
+        ${canTurnIn(a) ? `<div class="card turnin ${a.sentAt ? "sent" : ""}"><div>
+          <b>${a.sentAt ? tr("Turned in") : tr("Turn in your test")}</b><br>
+          <span class="note">${a.savedAt ? tr("Saved {when}. Your teacher has your answers.", { when: esc(new Date(a.savedAt).toLocaleString(LOC())) })
+            : a.sentAt ? tr("Sent {when}. If the new tab didn't say “Turned in,” send it again.", { when: esc(new Date(a.sentAt).toLocaleString(LOC())) })
+            : tr("A new tab opens and should say “Turned in.”") + (test.review ? " " + tr("It shows your score.") : "")}</span></div>
+          <button class="btn ${a.sentAt ? "" : "gold"}" id="turnin-btn">${a.savedAt && seesScore(test) ? tr("See your score") : a.sentAt ? tr("Send again") : tr("Turn in")}</button></div>` : ""}
+      <div class="card"><p style="margin:0">${tr("You answered {n} of {m} questions. Your teacher's Sheet scores this test, so this page doesn't hold the answers.", { n: done, m: list.length })} ${test.review === 0 ? tr("Your teacher will share how you did.")
+          : a.savedAt ? tr("Choose See your score: it opens in a new tab.")
+          : test.review === 1 ? tr("Your score appears in the tab that opens when you turn it in.")
+          : tr("Your score and each question's answer appear in the tab that opens when you turn it in.")}</p></div>
+      <h2>${tr("Questions")}</h2>
       <div class="qresults">${list.map((q, i) => {
         const r = a.answers[q.id];
-        return `<button class="qres ${r === undefined || r === "" ? "blank" : "answered"}" disabled title="Question ${i + 1}">${i + 1}</button>`;
+        return `<button class="qres ${r === undefined || r === "" ? "blank" : "answered"}" disabled title="${tr("Question {n}", { n: i + 1 })}">${i + 1}</button>`;
       }).join("")}</div>
-      <p class="note">Blue is answered, grey is unanswered.</p></div>`;
+      <p class="note">${tr("Blue is answered, grey is unanswered.")}</p></div>`;
     $("#home-btn").onclick = home;
     const tb = $("#turnin-btn");
     if (tb) tb.onclick = () => turnIn(a, test, () => results(a.id));
@@ -11529,9 +11932,8 @@ window.SATV_CLUES = {"algebra1-unit2": {"unit": {"key": "algebra1-unit2", "title
     if (a.sentAt) return;
     if (a.handIn === "due" && navigator.onLine !== false) return handIn(a, test);
     if (a.handIn === "due") window.addEventListener("online", () => { if (!a.sentAt && $("#turnin-btn")) handIn(a, test); }, { once: true });
-    modal(`<h2>${timeUpFor === a.id ? "Time's up" : "Turn in your test"}</h2><p>${timeUpFor === a.id ? "Your answers were saved." : "Your test is finished."} Turn it in now so your teacher gets it.
-      A new tab opens and should say “Turned in.”</p>`,
-      [{ label: "Turn in", primary: true, action: () => turnIn(a, test, () => results(a.id)) }]);
+    modal(`<h2>${timeUpFor === a.id ? tr("Time's up") : tr("Turn in your test")}</h2><p>${timeUpFor === a.id ? tr("Your answers were saved.") : tr("Your test is finished.")} ${tr("Turn it in now so your teacher gets it. A new tab opens and should say “Turned in.”")}</p>`,
+      [{ label: tr("Turn in"), primary: true, action: () => turnIn(a, test, () => results(a.id)) }]);
   }
 
   // ---------- saving during the test (docs/PLAN-live-saving.md): a student who checked in has a pass (a.pass), and the page
@@ -11583,12 +11985,11 @@ window.SATV_CLUES = {"algebra1-unit2": {"unit": {"key": "algebra1-unit2", "title
       if (clock) clock.textContent = fmtTime((Date.now() - t0) / 1000);
       if (view === told && clock) return;
       told = view;
-      const time = `<p class="send-line"><span class="send-dot"></span>Saving <b>${esc(a.student)}</b>'s answers&hellip; <span id="send-clock">${fmtTime((Date.now() - t0) / 1000)}</span></p>`;
-      if (view === "wait") modal(`<h2>${up ? "Time's up" : "Your test is finished"}</h2>${time}<p>Keep this page open until it says “Saved.” It keeps trying by itself.</p>`, []);
-      else modal(`<h2>Raise your hand and keep this page open</h2>${time}<p>Your answers are safe on this computer, but your teacher's Sheet hasn't confirmed them yet.
-        This page keeps trying. Your teacher may ask you to choose Turn in: a new tab opens and should say “Turned in.”</p>`,
-        [...(view === "sent" ? [{ label: "It said Turned in", action: () => { a.savedAt = null; if (a.handIn) a.handIn = "done"; end(); dropPass(a); results(a.id); } }] : []),
-          { label: view === "sent" ? "Turn in again" : "Turn in", primary: true, action: () => { turnIn(a, test); told = null; paint(); } }]);
+      const time = `<p class="send-line"><span class="send-dot"></span>${tr("Saving <b>{name}</b>'s answers…", { name: esc(a.student) })} <span id="send-clock">${fmtTime((Date.now() - t0) / 1000)}</span></p>`;
+      if (view === "wait") modal(`<h2>${up ? tr("Time's up") : tr("Your test is finished")}</h2>${time}<p>${tr("Keep this page open until it says “Saved.” It keeps trying by itself.")}</p>`, []);
+      else modal(`<h2>${tr("Raise your hand and keep this page open")}</h2>${time}<p>${tr("Your answers are safe on this computer, but your teacher's Sheet hasn't confirmed them yet. This page keeps trying. Your teacher may ask you to choose Turn in: a new tab opens and should say “Turned in.”")}</p>`,
+        [...(view === "sent" ? [{ label: tr("It said Turned in"), action: () => { a.savedAt = null; if (a.handIn) a.handIn = "done"; end(); dropPass(a); results(a.id); } }] : []),
+          { label: view === "sent" ? tr("Turn in again") : tr("Turn in"), primary: true, action: () => { turnIn(a, test); told = null; paint(); } }]);
     };
     const end = () => { sending = ""; clearInterval(tick); window.removeEventListener("beforeunload", stay); window.removeEventListener("online", online); };
     const step = async () => {
@@ -11605,14 +12006,14 @@ window.SATV_CLUES = {"algebra1-unit2": {"unit": {"key": "algebra1-unit2", "title
         modalRoot.innerHTML = ""; dropPass(a);
         return results(a.id);   // Turn in, as without saving
       }
-      a.savedAt = Date.now(); a.sentAt = a.savedAt;
+      a.savedAt = Date.now(); a.sentAt = a.savedAt; langDone();
       if (a.handIn) a.handIn = "done";
       // Grading comes afterward, in a run of its own: the student doesn't wait for it.
       fetch(CFG.codesUrl, { method: "POST", body: new URLSearchParams({ grade: a.pass }), keepalive: true }).catch(() => {});
       dropPass(a);
       results(a.id);
-      modal(`<h2 class="send-ok">Saved</h2><p>Your teacher has your answers, ${esc(a.student)}. You can close this page.</p>`,
-        [...(seesScore(test) ? [{ label: "See your score", action: () => turnIn(a, test) }] : []), { label: "OK", primary: true }]);
+      modal(`<h2 class="send-ok">${tr("Saved")}</h2><p>${tr("Your teacher has your answers, {name}. You can close this page.", { name: esc(a.student) })}</p>`,
+        [...(seesScore(test) ? [{ label: tr("See your score"), action: () => turnIn(a, test) }] : []), { label: tr("OK"), primary: true }]);
     };
     window.addEventListener("beforeunload", stay);
     window.addEventListener("online", online);
@@ -11628,16 +12029,16 @@ window.SATV_CLUES = {"algebra1-unit2": {"unit": {"key": "algebra1-unit2", "title
   function handIn(a, test) {
     const send = () => { clearTimeout(wait); if (a.sentAt) return; a.handIn = "sent"; turnIn(a, test, null, "_top"); };
     const wait = setTimeout(send, 3000 + Math.random() * HAND_IN_SPREAD * 1000);
-    modal(`<h2>Time's up</h2><p>Your answers were saved. Handing in your pretest&hellip; Keep this page open until it says “Turned in.”</p>`,
-      [{ label: "Hand in now", primary: true, action: send }]);
+    modal(`<h2>${tr("Time's up")}</h2><p>${tr("Your answers were saved. Handing in your pretest… Keep this page open until it says “Turned in.”")}</p>`,
+      [{ label: tr("Hand in now"), primary: true, action: send }]);
   }
   // Back on this page after a pretest handed itself in: this page can't see the teacher's reply, so it asks once.
   function askHandedIn() {
     const a = store.attempts.find(x => x.handIn === "sent");
     if (!a) return;
-    modal(`<h2>Did it say “Turned in”?</h2><p>Time was up, so your pretest was handed in. If the page didn't say “Turned in,” send it again.</p>`, [
-      { label: "It said Turned in", action: () => { a.handIn = "done"; save(); } },
-      { label: "Send again", primary: true, action: () => { a.handIn = "done"; save(); loadTest(a.testId).then(t => turnIn(a, t, () => results(a.id))); } }]);
+    modal(`<h2>${tr("Did it say “Turned in”?")}</h2><p>${tr("Time was up, so your pretest was handed in. If the page didn't say “Turned in,” send it again.")}</p>`, [
+      { label: tr("It said Turned in"), action: () => { a.handIn = "done"; save(); } },
+      { label: tr("Send again"), primary: true, action: () => { a.handIn = "done"; save(); loadTest(a.testId).then(t => turnIn(a, t, () => results(a.id))); } }]);
   }
   // Opening the page: a pretest whose time ran out while it was closed is finished and handed in now.
   function openDue() {
@@ -11658,48 +12059,48 @@ window.SATV_CLUES = {"algebra1-unit2": {"unit": {"key": "algebra1-unit2", "title
     const pt = G.points(q, r), ok = pt === 1;
     const useText = q.section === "rw" && q.textOk !== false;
     const passage = q.html ? "" : q.section === "rw" ? (useText && !q.figure ? (q.passage || []).map(p => `<p>${p}</p>`).join("") : q.stemImgs.map(n => img(test, n)).join("")) : "";
-    const stem = q.html ? `<div class="stem bank-stem">${q.stemHtml}</div>`
+    const stem = q.html ? `<div class="stem bank-stem"${inEnglish()}>${q.stemHtml}</div>`
       : q.section === "rw" ? (useText ? `<div class="stem">${q.stem}</div>` : "") : `<div class="stem-imgs">${q.stemImgs.map(n => img(test, n)).join("")}</div>`;
     const key = q.type === "multi" ? G.letters(q.answer) : [q.answer], mine = q.type === "multi" ? G.letters(r) : [r];
-    const choices = q.type === "draw" ? `<div class="draw-review"><div><p>Your drawing:</p>${window.SATV_DRAW.view(q.figureHtml, q.grid, r)}</div>
-        ${q.sampleHtml ? `<div><h3>Sample answer</h3><div class="explain">${q.sampleHtml}</div></div>` : ""}</div>`
-      : q.type === "short" ? `<p>Your answer:</p><div class="short-review">${esc(r || "(blank)")}</div>
-        ${q.sampleHtml ? `<h3>Sample answer</h3><div class="explain">${q.sampleHtml}</div>` : ""}`
+    const choices = q.type === "draw" ? `<div class="draw-review"><div><p>${tr("Your drawing:")}</p>${window.SATV_DRAW.view(q.figureHtml, q.grid, r)}</div>
+        ${q.sampleHtml ? `<div><h3>${tr("Sample answer")}</h3><div class="explain">${q.sampleHtml}</div></div>` : ""}</div>`
+      : q.type === "short" ? `<p>${tr("Your answer:")}</p><div class="short-review">${esc(r || tr("(blank)"))}</div>
+        ${q.sampleHtml ? `<h3>${tr("Sample answer")}</h3><div class="explain">${q.sampleHtml}</div>` : ""}`
       : q.type === "mcq" || q.type === "multi" ? `<div class="choices">${q.choices.map(c => {
       let cls = "choice";
       if (key.includes(c.label)) cls += " correct";
       if (mine.includes(c.label) && !key.includes(c.label)) cls += " yours-wrong";
       const content = (useText || q.html) && c.text ? c.text : img(test, c.img);
       return `<div class="${cls}"><div class="choice-main"><span class="letter">${c.label}</span><span class="ctext">${content}</span></div></div>`;
-    }).join("")}</div>` : `<p>Your answer: <b>${esc(r || "(blank)")}</b><br>Accepted answers: <b>${q.answer.map(esc).join(", ")}</b></p>`;
+    }).join("")}</div>` : `<p>${tr("Your answer:")} <b>${esc(r || tr("(blank)"))}</b><br>${tr("Accepted answers:")} <b>${q.answer.map(esc).join(", ")}</b></p>`;
     const ex = (!q.html && q.explanation) || {};
     const explanation = q.html ? q.explanationHtml
-        + Object.entries(q.whyWrong || {}).map(([L, t]) => `<p><b>Choice ${L}</b> is incorrect. ${t}</p>`).join("")
-        + (q.calculator?.length ? `<div class="calc-box"><b>Calculator strategy</b><ol>${q.calculator.map(s => `<li>${s}</li>`).join("")}</ol></div>` : "")
+        + Object.entries(q.whyWrong || {}).map(([L, t]) => `<p>${tr("<b>Choice {L}</b> is incorrect.", { L })} ${t}</p>`).join("")
+        + (q.calculator?.length ? `<div class="calc-box"><b>${tr("Calculator strategy")}</b><ol>${q.calculator.map(s => `<li>${s}</li>`).join("")}</ol></div>` : "")
       : q.section === "math" && ex.imgs?.length ? ex.imgs.map(n => img(test, n)).join("")
       : (ex.paras || []).map(p => `<p>${p}</p>`).join("");
     const set = q.clues && q.clues.length ? clueSet(q.unit) : null;
     const used = (a.scaffolds || {})[q.id] || {};
-    const opened = [used.clues && "the clues", used.hint && "the hint", used.plain && "the simple version"].filter(Boolean);
-    const scaf = set ? `<h3>${ICON.twine}Anchor clues and hint</h3>
-      <p class="scaf-used">${opened.length ? `You opened ${opened.length > 2 ? opened.slice(0, -1).join(", ") + " and " + opened.at(-1) : opened.join(" and ")} on this question.`
-        : "You didn't open the clues, the hint or the simple version on this question."}${used.back && used.backTo
-        ? ` You went back to ${used.backTo.map(clueAt).filter(Boolean).map(t => `<b>${esc(t.clue.title)}</b> (${esc(t.set.unit.course)})`).join(", ")}.` : ""}</p>
+    const opened = [used.clues && tr("the clues"), used.hint && tr("the hint"), used.plain && tr("the simple version")].filter(Boolean);
+    const scaf = set ? `<h3>${ICON.twine}${tr("Anchor clues and hint")}</h3>
+      <p class="scaf-used">${opened.length ? tr("You opened {what} on this question.", { what: opened.length > 1 ? `${opened.slice(0, -1).join(", ")} ${tr("and")} ${opened.at(-1)}` : opened[0] })
+        : tr("You didn't open the clues, the hint or the simple version on this question.")}${used.back && used.backTo
+        ? " " + tr("You went back to {what}.", { what: used.backTo.map(clueAt).filter(Boolean).map(t => `<b>${esc(t.clue.title)}</b> (${esc(t.set.unit.course)})`).join(", ") }) : ""}</p>
       ${q.clues.map(id => clueCard(set, id, false)).join("")}
-      ${q.plainHtml ? `<div class="scaffold plain-box"><div class="scaf-title">${ICON.twine}Said simply</div>${q.plainHtml}</div>` : ""}
-      <div class="scaffold hint-box"><div class="scaf-title">${ICON.bulb}Hint</div>${q.hintHtml || ""}</div>` : "";
+      ${q.plainHtml ? `<div class="scaffold plain-box"><div class="scaf-title">${ICON.twine}${tr("Said simply")}</div>${q.plainHtml}</div>` : ""}
+      <div class="scaffold hint-box"><div class="scaf-title">${ICON.bulb}${tr("Hint")}</div>${q.hintHtml || ""}</div>` : "";
     const work = (a.scratch || {})[q.id] || "", lines = calcLines(a, q.id);
-    const workHtml = work.trim() || lines.length ? `<h3>${ICON.pencil}Your work</h3><div class="review-work">
-        ${work.trim() ? `<div class="scratch-math">${scratchMath(work)}</div>` : `<p class="note">No scratch work on this question.</p>`}
-        ${lines.length ? `<p class="note" style="margin:10px 0 4px">Calculator</p><div class="calc-lines">${lines.map(l => `<code>${esc(l)}</code>`).join("")}</div>` : ""}</div>` : "";
-    modal(`<div class="row" style="justify-content:space-between"><h2 style="margin:0">${q.html ? esc(test.title) : planLabel(q)}, Question ${q.number}${q.problem ? ` (${problemLabel(q)})` : ""}</h2>
-        <span class="verdict ${ok ? "right" : "wrong"}">${r === undefined || r === "" ? "Not answered" : pt === null ? "Your teacher scores this" : ok ? "Correct" : pt > 0 ? `Partly correct (${Math.round(100 * pt)}%)` : "Incorrect"}</span></div>
+    const workHtml = work.trim() || lines.length ? `<h3>${ICON.pencil}${tr("Your work")}</h3><div class="review-work">
+        ${work.trim() ? `<div class="scratch-math">${scratchMath(work)}</div>` : `<p class="note">${tr("No scratch work on this question.")}</p>`}
+        ${lines.length ? `<p class="note" style="margin:10px 0 4px">${tr("Calculator")}</p><div class="calc-lines">${lines.map(l => `<code>${esc(l)}</code>`).join("")}</div>` : ""}</div>` : "";
+    modal(`<div class="row" style="justify-content:space-between"><h2 style="margin:0">${q.html ? esc(test.title) : planLabel(q)}, ${tr("Question {n}", { n: q.number })}${q.problem ? ` (${problemLabel(q)})` : ""}</h2>
+        <span class="verdict ${ok ? "right" : "wrong"}">${r === undefined || r === "" ? tr("Not answered") : pt === null ? tr("Your teacher scores this") : ok ? tr("Correct##one") : pt > 0 ? tr("Partly correct ({n}%)", { n: Math.round(100 * pt) }) : tr("Incorrect")}</span></div>
       <p>${q.lessonLabel ? `<span class="tag">${esc(q.lessonLabel)}</span>` : ""}${q.skill ? `<span class="tag">${esc(q.domain)}</span><span class="tag">${esc(q.skill)}</span>` : ""}<span class="tag">${esc(q.source)}</span></p>
       ${passage ? `<div class="passage" style="font-size:16px">${passage}</div>` : ""}${stem}${choices}
       ${workHtml}
-      <h3>Explanation</h3><div class="explain">${explanation || "<em>No explanation available.</em>"}</div>
+      <h3>${tr("Explanation")}</h3><div class="explain">${explanation || `<em>${tr("No explanation available.")}</em>`}</div>
       ${scaf ? `<div class="review-scaf">${scaf}</div>` : ""}`,
-      [{ label: "Close", primary: true }]);
+      [{ label: tr("Close"), primary: true }]);
     if (set) wireSeeLinks($(".review-scaf", modalRoot), set);
   }
 
@@ -11747,7 +12148,7 @@ window.SATV_CLUES = {"algebra1-unit2": {"unit": {"key": "algebra1-unit2", "title
     const t = tally(a, test), list = t.mods.flatMap(m => m.list);
     const allowed = Math.round(moduleMinutes(test, a.plan[0]) * (a.mult || 1) * 60);
     return {
-      v: 1, attemptId: a.id, student: a.student || "", hour: a.hour || "", version: a.version || null, code: test.code || "", setId: a.testId, title: a.title, kind: a.kind,
+      v: 1, ...(ES() ? { lang: "es" } : {}), attemptId: a.id, student: a.student || "", hour: a.hour || "", version: a.version || null, code: test.code || "", setId: a.testId, title: a.title, kind: a.kind,
       startedAt: new Date(a.startedAt).toISOString(), finishedAt: new Date(a.finishedAt || Date.now()).toISOString(),
       mult: a.mult || 1, secondsAllowed: a.kind === "bank" ? allowed : null,
       secondsUsed: a.kind === "bank" ? Math.max(0, allowed - (a.timeLeft?.[0] ?? 0)) : null,
@@ -11769,10 +12170,10 @@ window.SATV_CLUES = {"algebra1-unit2": {"unit": {"key": "algebra1-unit2", "title
   function turnIn(a, test, after, target = "_blank") {
     const form = Object.assign(document.createElement("form"), { method: "post", action: CFG.resultsUrl, target });
     form.appendChild(Object.assign(document.createElement("input"), { type: "hidden", name: "payload", value: JSON.stringify(turnInPayload(a, test)) }));
-    a.sentAt = Date.now(); save();   // saved first: in this same tab the page is on its way out after submit
+    a.sentAt = Date.now(); save(); langDone();   // saved first: in this same tab the page is on its way out after submit
     document.body.appendChild(form); form.submit(); form.remove();
     if (target !== "_blank") return;
-    toast("A new tab opened to turn in your results. Check that it says “Turned in.”");
+    toast(tr("A new tab opened to turn in your results. Check that it says “Turned in.”"));
     if (after) after();
   }
   const canTurnIn = a => Boolean(CFG.resultsUrl && a.finishedAt);
