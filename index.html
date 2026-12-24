@@ -523,6 +523,7 @@ h3 > svg:first-child { width: 20px; height: 20px; stroke: currentColor; fill: no
 @media (max-width: 700px) { .draw-review { grid-template-columns: 1fr; } }
 @media (pointer: coarse) { .draw-tool, .draw-act, .qres { min-height: 44px; } }
 @media (max-width: 720px) { .checkin-box { flex: 0 0 auto; } }
+.sees-note { margin: 6px 0 0; }
 
 </style>
 <div id="app"></div>
@@ -10044,6 +10045,11 @@ window.SATV_CLUES = {"algebra1-unit2": {"unit": {"key": "algebra1-unit2", "title
     return `<p class="note pretest-note"><b>Not graded.</b> It shows your teacher what you already know. The clock keeps running until time is up, and then ${by[0]}.</p>
       ${/algebra 1\b/i.test(test.course) ? `<p class="note pretest-note" lang="es"><b>Prueba previa, sin calificación.</b> Le muestra a tu maestro o maestra lo que ya sabes. El reloj no se detiene; cuando se acaba el tiempo, ${by[1]}.</p>` : ""}`;
   }
+  // Students are told what the Sheet records about how they work, before they start.
+  function seesNote(test) {
+    return `<p class="note sees-note">Your teacher sees your answers, how long you spend on each question and when you change an answer.</p>
+      ${/algebra 1\b/i.test(test.course) ? `<p class="note sees-note" lang="es">Tu maestro o maestra ve tus respuestas, cuánto tiempo pasas en cada pregunta y cuándo cambias una respuesta.</p>` : ""}`;
+  }
   // SAT and PSAT types carry the College Board disclaimer at the bottom of the start screen.
   const isCollegeBoardType = t => /^p?sat\b/i.test(String(t || "").trim());
   function examHead(type, title) {
@@ -10122,7 +10128,7 @@ window.SATV_CLUES = {"algebra1-unit2": {"unit": {"key": "algebra1-unit2", "title
     box.innerHTML = `<div class="card exam-card">${examHead(test.examType, test.title)}${test.examVersion && test.credit ? `<p class="note exam-credit">${esc(test.credit)}</p>` : ""}${test.pretest ? pretestNote(test) : ""}</div>
       <div class="card row who-card">${cfg.checkin ? checkinFields(code) : whoFields(cfg.roster)}</div>
       <div class="card row code-card" style="justify-content:space-between">
-      <div><span class="note">${test.questions.length} questions &middot; ${test.minutes} minutes &middot; ${extras.join(" &middot; ")}</span></div>
+      <div><span class="note">${test.questions.length} questions &middot; ${test.minutes} minutes &middot; ${extras.join(" &middot; ")}</span>${seesNote(test)}</div>
       <button class="btn${cfg.checkin && !checkinFor(code) ? "" : " gold"}" id="code-start">Start</button></div>`;
     const who = cfg.checkin ? checkinFor(code) || false : null;
     wireWho(cfg.checkin ? null : cfg.roster, who);
@@ -10416,6 +10422,7 @@ window.SATV_CLUES = {"algebra1-unit2": {"unit": {"key": "algebra1-unit2", "title
         timeLeft: plan.map(p => Math.round((p.kind === "break" ? CFG.minutes.break : moduleMinutes(test, p) * mult) * 60)),
         qIdx: plan.map(() => 0), onReview: plan.map(() => false), seenDirections: plan.map(() => false),
         answers: {}, marked: {}, elim: {}, hl: {}, startedAt: Date.now(), finishedAt: null,
+        sec: {}, visits: {}, first: {}, last: {}, changes: {},   // what detailOf() turns in (docs/PLAN-more-detail.md)
       };
       if (test.examVersion) a.version = test.examVersion;
       if (test.pretest) a.deadline = Date.now() + a.timeLeft[0] * 1000;   // the clock doesn't stop while the page is closed or hidden
@@ -10432,6 +10439,26 @@ window.SATV_CLUES = {"algebra1-unit2": {"unit": {"key": "algebra1-unit2", "title
   function resume(id) {
     const a = store.attempts.find(x => x.id === id);
     loadTest(a.testId).then(test => runner(a, test)).catch(err => notice("Something went wrong", err.message));
+  }
+
+  // ---------- what the student did on each question, turned in with the answers (docs/PLAN-more-detail.md)
+  const settlesOnLeave = q => q.type === "spr" || q.type === "multi";
+  function noteAnswer(a, id) {
+    const v = a.answers[id];
+    if (!a.first || v === undefined || v === "") return;   // an attempt from before this; or cleared: not an answer yet
+    if (a.first[id] === undefined) a.first[id] = v;
+    else if (a.last[id] !== v) a.changes[id] = (a.changes[id] || 0) + 1;
+    a.last[id] = v;
+  }
+  // Nothing for an attempt started before this existed: the Sheet's cells stay blank. Written and drawn answers have no
+  // first answer or changes. While a typed answer's question is still open, the answer so far counts.
+  function detailOf(a, q) {
+    if (!a.visits) return {};
+    const d = { sec: a.sec?.[q.id] || 0, visits: a.visits[q.id] || 0, marked: a.marked[q.id] ? 1 : 0 };
+    if (q.type === "short" || q.type === "draw") return d;
+    const open = a.at === q.id && settlesOnLeave(q) ? a.answers[q.id] : undefined, first = a.first[q.id];
+    return { ...d, first: bankResponse(q, first ?? open) ?? "",
+      changes: (a.changes[q.id] || 0) + (first !== undefined && open !== undefined && open !== a.last[q.id] ? 1 : 0) };
   }
 
   // ============================================================ RUNNER
@@ -10515,7 +10542,7 @@ window.SATV_CLUES = {"algebra1-unit2": {"unit": {"key": "algebra1-unit2", "title
       else paintClock();
       if (a.timeLeft[a.phase] <= 0) {
         if (phase().kind === "break") nextPhase();
-        else { toast(`Time's up. Your answers${a.kind === "bank" ? "" : " for this module"} were saved.`); timeUpFor = a.id; if (a.deadline) a.handIn = "due"; nextPhase(); }
+        else { toast(`Time's up. Your answers${a.kind === "bank" ? "" : " for this module"} were saved.`); timeUpFor = a.id; if (a.phase === a.plan.length - 1) a.ended = "time"; if (a.deadline) a.handIn = "due"; nextPhase(); }
       }
     }, 1000);
     const onUnload = () => { a.lastSeen = Date.now(); persist(); };
@@ -10581,10 +10608,24 @@ window.SATV_CLUES = {"algebra1-unit2": {"unit": {"key": "algebra1-unit2", "title
     }
 
     // ---------- question
+    // The question on screen (a.at) and how often each was opened. Opening the same one again after a reload or a button
+    // press is the same visit. A typed or select-all answer counts when the student leaves the question, a choice at once.
+    function leaveQuestion() {
+      const q = a.at && qs().find(x => x.id === a.at);
+      if (q && settlesOnLeave(q)) noteAnswer(a, q.id);
+      a.at = null;
+    }
+    function openQuestion(q) {
+      if (!a.visits || a.at === q.id) return;
+      leaveQuestion();
+      a.at = q.id; a.visits[q.id] = (a.visits[q.id] || 0) + 1;
+      persist();
+    }
     function renderQuestion() {
       const list = qs();
       const i = a.qIdx[a.phase];
       const q = list[i];
+      openQuestion(q);
       const stage = $("#stage");
       flushQ();
       showCalcFor(q.id);
@@ -10820,7 +10861,7 @@ window.SATV_CLUES = {"algebra1-unit2": {"unit": {"key": "algebra1-unit2", "title
             const now = G.letters(a.answers[q.id]);
             const next = now.includes(label) ? now.filter(x => x !== label) : [...now, label].sort();
             a.answers[q.id] = next.length ? next.join(",") : undefined;
-          } else a.answers[q.id] = a.answers[q.id] === label ? undefined : label;
+          } else { a.answers[q.id] = a.answers[q.id] === label ? undefined : label; noteAnswer(a, q.id); }
           a.elim[q.id] = (a.elim[q.id] || []).filter(x => x !== label);
           persist(); renderQuestion();
         };
@@ -11114,6 +11155,7 @@ window.SATV_CLUES = {"algebra1-unit2": {"unit": {"key": "algebra1-unit2", "title
 
     // ---------- review page
     function renderReviewPage() {
+      if (a.at) { leaveQuestion(); persist(); }
       const list = qs();
       const open = list.filter(q => !answered(q)).length;
       const marked = list.filter(q => a.marked[q.id]).length;
@@ -11139,6 +11181,7 @@ window.SATV_CLUES = {"algebra1-unit2": {"unit": {"key": "algebra1-unit2", "title
     }
 
     function nextPhase() {
+      if (a.at) leaveQuestion();
       modalRoot.innerHTML = "";
       closePanels();
       state.annotate = false;
@@ -11146,6 +11189,7 @@ window.SATV_CLUES = {"algebra1-unit2": {"unit": {"key": "algebra1-unit2", "title
       else finish();
     }
     function finish() {
+      a.ended = a.ended || "submitted";
       a.finishedAt = Math.min(Date.now(), a.deadline || Infinity); persist();
       stopRunner();
       results(a.id);
@@ -11516,7 +11560,7 @@ window.SATV_CLUES = {"algebra1-unit2": {"unit": {"key": "algebra1-unit2", "title
     return () => {
       if (!a.pass || busy || a.finishedAt || Date.now() < due) return;
       due = Date.now() + (SAVE_EVERY - 10 + Math.random() * 20) * 1000;
-      const now = JSON.stringify([turnInPayload(a, test).questions, a.away || null]);
+      const now = JSON.stringify([turnInPayload(a, test).questions, a.away || null], (k, v) => k === "sec" || k === "visits" ? undefined : v);   // time alone is no reason to save
       if (now === last) return;
       busy = true;
       postSave(a, test, false).then(r => { busy = false; if (r.ok) last = now; else if (r.stop && !a.finishedAt) dropPass(a); });
@@ -11709,13 +11753,14 @@ window.SATV_CLUES = {"algebra1-unit2": {"unit": {"key": "algebra1-unit2", "title
       secondsUsed: a.kind === "bank" ? Math.max(0, allowed - (a.timeLeft?.[0] ?? 0)) : null,
       right: test.sheetGraded ? null : G.total(list, a.answers), total: list.length,
       away: a.away ? { count: a.away.count, seconds: a.away.seconds } : null,
+      ended: a.finishedAt ? a.ended || "" : "",
       clues: list.filter(q => a.scaffolds?.[q.id]?.clues).length, hints: list.filter(q => a.scaffolds?.[q.id]?.hint).length,
       plains: list.filter(q => a.scaffolds?.[q.id]?.plain).length,
       questions: list.map((q, i) => ({
         n: i + 1, id: q.id, lesson: q.lessonLabel || "", response: bankResponse(q, a.answers[q.id]) ?? "",
         ...(q.bankLetter ? { lt: [..."ABCD"].map(L => q.bankLetter[L]).join("") } : {}),   // bank letters of shown A-D (Turn in's review)
         ...(test.sheetGraded ? {} : { answer: q.bankAnswer || keyText(q), correct: G.points(q, a.answers[q.id]) ?? "" }),
-        away: a.away?.byQ?.[q.id] || 0,
+        away: a.away?.byQ?.[q.id] || 0, ...detailOf(a, q),
         clues: a.scaffolds?.[q.id]?.clues ? 1 : 0, hint: a.scaffolds?.[q.id]?.hint ? 1 : 0, plain: a.scaffolds?.[q.id]?.plain ? 1 : 0,
         ...(a.scaffolds?.[q.id]?.back ? { back: a.scaffolds[q.id].back } : {}),
         work: (a.scratch?.[q.id] || "").slice(0, SCRATCH_MAX), calc: calcLines(a, q.id).join("\n").slice(0, SCRATCH_MAX) })),
