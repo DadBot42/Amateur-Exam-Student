@@ -1259,7 +1259,13 @@ window.SATV_PUBLISHED = "2026-12-24";</script>
     });
     return { slack, orders, mcq };
   }
-  window.SATV_LETTERS = { seeded, pickQuestions, LETTER_RUNS, lettersOk, letterOrders };
+  // An explanation that names choices ("Choice B is incorrect.", build_web.explanation, English or Spanish) has the bank's
+  // letters. In a re-arranged set the student saw others: lt = the bank letters of the shown A-D ("CABD").
+  function shownLetters(html, lt) {
+    if (!/^[ABCD]{4}$/.test(String(lt || "")) || new Set(lt).size !== 4) return html;
+    return String(html || "").replace(/<p>(<b>Choice |La opción <b>)([A-D])<\/b>/g, (m, before, L) => `<p>${before}${"ABCD"[lt.indexOf(L)]}</b>`);
+  }
+  window.SATV_LETTERS = { shownLetters, seeded, pickQuestions, LETTER_RUNS, lettersOk, letterOrders };
 })();
 </script>
 <script>// Math reference sheet: the standard formulas the SAT provides, in Amateur Exam's own layout.
@@ -9718,6 +9724,11 @@ window.SATV_CLUES = {"algebra1-unit2": {"unit": {"key": "algebra1-unit2", "title
   const trk = text => window.SATV_T(ES() ? "es" : "en", text);
   const LOC = () => (ES() ? "es-US" : undefined);   // dates and times
   const inEnglish = () => (ES() ? ' lang="en"' : "");   // question text on a Spanish page is still English (for screen readers)
+  // Help and explanations with Spanish from Lessons are in Spanish on a Spanish page, and on an English one while the question
+  // on screen has its Español button on (questionEs). The rest stays English, marked so for screen readers.
+  let questionEs = false;
+  const helpEs = () => ES() || questionEs;
+  const helpText = (en, es) => (helpEs() && es ? `<div lang="es">${es}</div>` : ES() ? `<div lang="en">${en || ""}</div>` : en || "");
   const langPick = () => canEs() ? `<div class="lang-pick" role="group" aria-label="Language / Idioma">
       <button type="button" lang="en" data-lang="en" aria-pressed="${!ES()}">English</button>
       <button type="button" lang="es" data-lang="es" aria-pressed="${ES()}">Español</button></div>` : "";
@@ -9830,7 +9841,8 @@ window.SATV_CLUES = {"algebra1-unit2": {"unit": {"key": "algebra1-unit2", "title
         if (!k) continue;
         q.answer = k.a;
         q.explanationHtml = b.prepped ? mathify(k.x || "") : k.x || "";
-        q.whyWrong = {};
+        q.explanationEsHtml = b.prepped ? mathify(k.xs || "") : k.xs || "";
+        q.whyWrong = {}; q.whyWrongEs = {};
       }
     }
     for (const id of Object.keys(MIXES)) delete MIXES[id];   // rebuild sets with the answers in them
@@ -9856,7 +9868,8 @@ window.SATV_CLUES = {"algebra1-unit2": {"unit": {"key": "algebra1-unit2", "title
       q.whyWrong = Object.fromEntries(Object.entries(q.whyWrong || {}).map(([k, v]) => [k, mathify(v)]));
       q.calculator = (q.calculator || []).map(mathify);
       if (q.hintHtml) q.hintHtml = mathify(q.hintHtml);
-      for (const k of ["stemEsHtml", "rubricHtml", "sampleHtml", "sampleEsHtml", "scoringHtml"]) if (q[k]) q[k] = mathify(q[k]);
+      if (q.whyWrongEs) q.whyWrongEs = Object.fromEntries(Object.entries(q.whyWrongEs).map(([k, v]) => [k, mathify(v)]));
+      for (const k of ["hintEsHtml", "plainEsHtml", "explanationEsHtml", "stemEsHtml", "rubricHtml", "sampleHtml", "sampleEsHtml", "scoringHtml"]) if (q[k]) q[k] = mathify(q[k]);
       if (q.choicesEs) q.choicesEs = q.choicesEs.map(mathify);
       if (q.plainHtml) q.plainHtml = mathify(q.plainHtml);
       (q.choices || []).forEach(c => { c.text = mathify(c.text); });
@@ -9870,29 +9883,32 @@ window.SATV_CLUES = {"algebra1-unit2": {"unit": {"key": "algebra1-unit2", "title
     const set = CLUESETS[key];
     if (!set) return null;
     if (!set.prepped && window.MathJax && window.MathJax.tex2svg) {
-      set.clues.forEach(c => { c.steps = c.steps.map(mathify); c.watch = mathify(c.watch || ""); });
+      set.clues.forEach(c => { for (const x of [c, c.es]) if (x) { x.steps = x.steps.map(mathify); x.watch = mathify(x.watch || ""); } });
       set.prepped = true;
     }
     set.byId = set.byId || Object.fromEntries(set.clues.map(c => [c.id, c]));
     return set;
   }
+  // A clue's title, short title, steps and warning in the student's language.
+  const clueText = c => (helpEs() && c.es ? { ...c.es, lang: ' lang="es"' } : { title: c.title, short: c.short, steps: c.steps, watch: c.watch, lang: inEnglish() });
   // One clue as a card. Its "see" links name the clues it leans on (data-see), so the cards link up.
   function clueCard(set, id, linked, anchor) {
     const c = set.byId[id];
     if (!c) return "";
     const see = (c.see || []).filter(s => set.byId[s]);
     const back = (c.see_back || []).filter(l => clueAt(l.id));
-    const band = strandBand(set, c);
+    const band = strandBand(set, c), x = clueText(c), at = s => clueText(set.byId[s]);
+    const tr = (text, vars) => window.SATV_T(helpEs() ? "es" : "en", text, vars);   // the card's own labels go with its text
     return `<div class="clue-card ${linked ? "linked" : ""} ${band ? "banded" : ""}" ${anchor ? `id="clue-${esc(c.id)}"` : ""} data-clue="${esc(c.id)}"
       ${band ? `style="--band:${band}"` : ""}>
-      <div class="clue-h"><span class="clue-n">${c.n}</span><b>${esc(c.title)}</b>${linked === true ? `<span class="tag">${tr("linked clue")}</span>` : ""}</div>
-      <ol>${c.steps.map(s => `<li>${s}</li>`).join("")}</ol>
-      ${c.watch ? `<p class="watch"><b>${tr("Watch out:")}</b> ${c.watch}</p>` : ""}
+      <div class="clue-h"><span class="clue-n">${c.n}</span><b${x.lang}>${esc(x.title)}</b>${linked === true ? `<span class="tag">${tr("linked clue")}</span>` : ""}</div>
+      <ol${x.lang}>${x.steps.map(s => `<li>${s}</li>`).join("")}</ol>
+      ${x.watch ? `<p class="watch"><b>${tr("Watch out:")}</b> <span${x.lang}>${x.watch}</span></p>` : ""}
       ${see.length ? `<div class="see">${tr("Follow the thread:")} ${see.map(s =>
-        `<button class="see-link" data-see="${esc(s)}">${set.byId[s].n}. ${esc(set.byId[s].title)}</button>`).join("")}</div>` : ""}
-      ${back.length ? `<div class="see-back"><div class="see-back-h">${tr("Need to go further back?")}</div>${back.map(l => { const t = clueAt(l.id);
-        return `<button class="back-link" data-back="${esc(l.id)}"><span class="back-t">${esc(t.clue.title)} <i>${esc(t.set.unit.course)}</i></span>
-          <span class="back-why">${l.why}</span></button>`; }).join("")}</div>` : ""}
+        `<button class="see-link" data-see="${esc(s)}"${at(s).lang}>${set.byId[s].n}. ${esc(at(s).title)}</button>`).join("")}</div>` : ""}
+      ${back.length ? `<div class="see-back"><div class="see-back-h">${tr("Need to go further back?")}</div>${back.map(l => { const t = clueAt(l.id), b = clueText(t.clue), why = helpEs() && l.why_es;
+        return `<button class="back-link" data-back="${esc(l.id)}"><span class="back-t"${b.lang}>${esc(b.title)} <i lang="en">${esc(t.set.unit.course)}</i></span>
+          <span class="back-why"${why ? ' lang="es"' : inEnglish()}>${why || l.why}</span></button>`; }).join("")}</div>` : ""}
     </div>`;
   }
 
@@ -9922,9 +9938,9 @@ window.SATV_CLUES = {"algebra1-unit2": {"unit": {"key": "algebra1-unit2", "title
     const draw = () => {
       const here = clueAt(trail[trail.length - 1]);
       host.innerHTML = `<div class="trail-top"><button class="btn small trail-back">&lsaquo; ${tr("Back")}</button>
-          <nav class="trail-path" aria-label="${tr("Your trail")}">${trail.map((r, i) => { const t = clueAt(r);
-            return i === trail.length - 1 ? `<b aria-current="step">${esc(t.clue.short || t.clue.title)}</b>`
-              : `<button class="trail-stop" data-stop="${esc(r)}">${esc(t.clue.short || t.clue.title)}</button><span aria-hidden="true">&rsaquo;</span>`; }).join("")}</nav></div>
+          <nav class="trail-path" aria-label="${tr("Your trail")}">${trail.map((r, i) => { const t = clueText(clueAt(r).clue);
+            return i === trail.length - 1 ? `<b aria-current="step"${t.lang}>${esc(t.short || t.title)}</b>`
+              : `<button class="trail-stop" data-stop="${esc(r)}"${t.lang}>${esc(t.short || t.title)}</button><span aria-hidden="true">&rsaquo;</span>`; }).join("")}</nav></div>
         <div class="trail-unit">${tr("From {course}", { course: esc(here.set.unit.course) })}</div>${clueCard(here.set, here.clue.id, "trail")}`;
       $(".trail-back", host).onclick = () => go(trail[trail.length - 2]);
       $$(".trail-stop", host).forEach(b => b.onclick = () => go(b.dataset.stop));
@@ -10005,10 +10021,15 @@ window.SATV_CLUES = {"algebra1-unit2": {"unit": {"key": "algebra1-unit2", "title
   function applyOrder(q, order) {
     const L = "ABCD", bank = {};
     order.forEach((old, pos) => { bank[L[pos]] = L[old]; });
-    const old = { choices: q.choices, choicesEs: q.choicesEs, whyWrong: q.whyWrong || {} };
+    const old = { choices: q.choices, choicesEs: q.choicesEs };
     q.choices = order.map((o, pos) => ({ ...old.choices[o], label: L[pos] }));
     if (old.choicesEs) q.choicesEs = order.map(o => old.choicesEs[o]);
-    q.whyWrong = Object.fromEntries(Object.entries(bank).filter(([, b]) => old.whyWrong[b] !== undefined).map(([d, b]) => [d, old.whyWrong[b]]));
+    const moved = why => Object.fromEntries(Object.entries(bank).filter(([, b]) => why[b] !== undefined).map(([d, b]) => [d, why[b]]));
+    q.whyWrong = moved(q.whyWrong || {});
+    if (q.whyWrongEs) q.whyWrongEs = moved(q.whyWrongEs);
+    // The Sheet sends an explanation with its "Choice B is incorrect" lines written out: they get the shown letters too.
+    const lt = [..."ABCD"].map(d => bank[d]).join("");
+    for (const k of ["explanationHtml", "explanationEsHtml"]) if (q[k]) q[k] = LT.shownLetters(q[k], lt);
     if (q.answer) { q.bankAnswer = q.answer; q.answer = L[order.indexOf(L.indexOf(q.answer))]; }
     q.bankLetter = bank;   // letter shown -> letter in the bank (the Sheet's key.gs grades bank letters)
   }
@@ -10128,6 +10149,7 @@ window.SATV_CLUES = {"algebra1-unit2": {"unit": {"key": "algebra1-unit2", "title
   // ------------------------------------------------------------ routing
   let timer = null, cleanup = [];
   function stopRunner() {
+    questionEs = false;
     if (timer) clearInterval(timer);
     timer = null;
     cleanup.forEach(f => f());
@@ -11025,6 +11047,7 @@ window.SATV_CLUES = {"algebra1-unit2": {"unit": {"key": "algebra1-unit2", "title
       const list = qs();
       const i = a.qIdx[a.phase];
       const q = list[i];
+      questionEs = !!(a.spanish && q.stemEsHtml);
       openQuestion(q);
       const stage = $("#stage");
       flushQ();
@@ -11170,8 +11193,8 @@ window.SATV_CLUES = {"algebra1-unit2": {"unit": {"key": "algebra1-unit2", "title
           <div class="scaf-title">${ICON.twine}${tr("Anchor clues for this question")}<button class="scaf-close">${tr("Close")}</button></div>
           ${ids.map(id => state.trail && state.trail[0] === q.unit + ":" + id ? `<div id="trail-host"></div>`
             : clueCard(set, id, !q.clues.includes(id))).join("")}</div>`,
-        plain: () => `<div class="scaffold plain-box" data-step="plain"><div class="scaf-title">${ICON.twine}${tr("Said simply")}</div>${q.plainHtml}</div>`,
-        hint: () => `<div class="scaffold hint-box" data-step="hint"><div class="scaf-title">${ICON.bulb}${tr("Hint")}</div>${q.hintHtml || ""}</div>`,
+        plain: () => `<div class="scaffold plain-box" data-step="plain"><div class="scaf-title">${ICON.twine}${tr("Said simply")}</div>${helpText(q.plainHtml, q.plainEsHtml)}</div>`,
+        hint: () => `<div class="scaffold hint-box" data-step="hint"><div class="scaf-title">${ICON.bulb}${tr("Hint")}</div>${helpText(q.hintHtml, q.hintEsHtml)}</div>`,
       };
       return `<div class="scaffold-stack">${open.map(k => box[k]()).join("")}</div>`;
     }
@@ -11229,16 +11252,13 @@ window.SATV_CLUES = {"algebra1-unit2": {"unit": {"key": "algebra1-unit2", "title
       if (!useText(q)) return `<div class="stem"><em>Answer the question shown on the left.</em></div>`;
       return `<div class="stem">${q.stem}</div>`;
     }
-    function choicesHtml(q, review) {
+    function choicesHtml(q, review) {   // Spanish beside it: choiceEs
       if (q.type !== "mcq" && q.type !== "multi") return "";
       const elim = a.elim[q.id] || [];
       const multi = q.type === "multi", picked = multi ? G.letters(a.answers[q.id]) : [a.answers[q.id]];
       return `${multi ? `<p class="multi-note">${tr("Select all that apply.")}${a.spanish && q.stemEsHtml && !ES() ? ` <span lang="es">Selecciona todas las respuestas correctas.</span>` : ""}</p>` : ""}
         <div class="choices ${multi ? "multi" : ""} ${q.choiceLayout === "grid" ? "grid" : ""}">${q.choices.map((c, n) => {
-        const es = a.spanish && q.choicesEs && q.choicesEs[n], esHtml = es ? `<span class="choice-es" lang="es">${es}</span>` : "";
-        // A choice that is only a picture isn't drawn twice: with Español on, the Spanish picture takes its place.
-        const onlyPicture = es && c.text && /<svg/.test(es) && !c.text.replace(/<svg[\s\S]*?<\/svg>/g, "").replace(/<[^>]*>/g, "").trim();
-        const content = onlyPicture ? esHtml : (useText(q) && c.text ? c.text : img(test, c.img, `Choice ${c.label}`)) + esHtml;
+        const content = choiceEs(useText(q) && c.text ? c.text : img(test, c.img, `Choice ${c.label}`), a.spanish && q.choicesEs && q.choicesEs[n], c.text);
         let cls = "choice";
         if (!review) {
           if (picked.includes(c.label)) cls += " selected";
@@ -11837,7 +11857,7 @@ window.SATV_CLUES = {"algebra1-unit2": {"unit": {"key": "algebra1-unit2", "title
       const clueTable = byClue && byClue.size ? `<h2>${tr("By anchor clue")}</h2><div class="card"><table class="skills">
           <tr><th>${tr("Anchor clue")}</th><th>${tr("Correct")}</th><th></th><th>${tr("Help opened")}</th></tr>
           ${[...byClue].filter(([id]) => set.byId[id]).sort((x, y) => set.byId[x[0]].n - set.byId[y[0]].n).map(([id, v]) =>
-            `<tr><td>${set.byId[id].n}. ${esc(set.byId[id].title)}</td>${bar(v)}<td>${v.opened}</td></tr>`).join("")}
+            `<tr><td>${set.byId[id].n}. ${esc(clueText(set.byId[id]).title)}</td>${bar(v)}<td>${v.opened}</td></tr>`).join("")}
           </table><p class="note" style="margin:8px 0 0">${tr("A question that uses two clues counts under both.")}</p></div>` : "";
       const rv = test.review ?? 2;   // a test code can limit what students see afterward
       app.innerHTML = `<div class="results">
@@ -12054,28 +12074,38 @@ window.SATV_CLUES = {"algebra1-unit2": {"unit": {"key": "algebra1-unit2", "title
   // The start screen left open (a pretest reopened but not resumed): the same check while it waits.
   setInterval(() => { if (CODE_MODE && !$(".runner") && store.attempts.some(x => x.deadline && !x.finishedAt && Date.now() >= x.deadline)) openDue(); }, 5000);
 
+  // A choice with its Spanish (es) under it. One that is only a picture isn't drawn twice: the Spanish picture takes its place.
+  function choiceEs(html, es, text) {
+    if (!es) return html;
+    const esHtml = `<span class="choice-es" lang="es">${es}</span>`;
+    return text && /<svg/.test(es) && !text.replace(/<svg[\s\S]*?<\/svg>/g, "").replace(/<[^>]*>/g, "").trim() ? esHtml : html + esHtml;
+  }
+
   function reviewQuestion(a, test, q) {
+    const es = questionEs = !!((ES() || a.spanish) && q.stemEsHtml);   // the question's Spanish under its English, as in the test
     const r = a.answers[q.id];
     const pt = G.points(q, r), ok = pt === 1;
     const useText = q.section === "rw" && q.textOk !== false;
     const passage = q.html ? "" : q.section === "rw" ? (useText && !q.figure ? (q.passage || []).map(p => `<p>${p}</p>`).join("") : q.stemImgs.map(n => img(test, n)).join("")) : "";
-    const stem = q.html ? `<div class="stem bank-stem"${inEnglish()}>${q.stemHtml}</div>`
+    const stem = q.html ? `<div class="stem bank-stem"${inEnglish()}>${q.stemHtml}</div>${es ? `<div class="stem bank-stem stem-es" lang="es">${q.stemEsHtml}</div>` : ""}`
       : q.section === "rw" ? (useText ? `<div class="stem">${q.stem}</div>` : "") : `<div class="stem-imgs">${q.stemImgs.map(n => img(test, n)).join("")}</div>`;
     const key = q.type === "multi" ? G.letters(q.answer) : [q.answer], mine = q.type === "multi" ? G.letters(r) : [r];
     const choices = q.type === "draw" ? `<div class="draw-review"><div><p>${tr("Your drawing:")}</p>${window.SATV_DRAW.view(q.figureHtml, q.grid, r)}</div>
-        ${q.sampleHtml ? `<div><h3>${tr("Sample answer")}</h3><div class="explain">${q.sampleHtml}</div></div>` : ""}</div>`
+        ${q.sampleHtml ? `<div><h3>${tr("Sample answer")}</h3><div class="explain">${helpText(q.sampleHtml, q.sampleEsHtml)}</div></div>` : ""}</div>`
       : q.type === "short" ? `<p>${tr("Your answer:")}</p><div class="short-review">${esc(r || tr("(blank)"))}</div>
-        ${q.sampleHtml ? `<h3>${tr("Sample answer")}</h3><div class="explain">${q.sampleHtml}</div>` : ""}`
-      : q.type === "mcq" || q.type === "multi" ? `<div class="choices">${q.choices.map(c => {
+        ${q.sampleHtml ? `<h3>${tr("Sample answer")}</h3><div class="explain">${helpText(q.sampleHtml, q.sampleEsHtml)}</div>` : ""}`
+      : q.type === "mcq" || q.type === "multi" ? `<div class="choices">${q.choices.map((c, n) => {
       let cls = "choice";
       if (key.includes(c.label)) cls += " correct";
       if (mine.includes(c.label) && !key.includes(c.label)) cls += " yours-wrong";
-      const content = (useText || q.html) && c.text ? c.text : img(test, c.img);
+      const content = choiceEs((useText || q.html) && c.text ? c.text : img(test, c.img), es && q.choicesEs && q.choicesEs[n], c.text);
       return `<div class="${cls}"><div class="choice-main"><span class="letter">${c.label}</span><span class="ctext">${content}</span></div></div>`;
     }).join("")}</div>` : `<p>${tr("Your answer:")} <b>${esc(r || tr("(blank)"))}</b><br>${tr("Accepted answers:")} <b>${q.answer.map(esc).join(", ")}</b></p>`;
     const ex = (!q.html && q.explanation) || {};
-    const explanation = q.html ? q.explanationHtml
-        + Object.entries(q.whyWrong || {}).map(([L, t]) => `<p>${tr("<b>Choice {L}</b> is incorrect.", { L })} ${t}</p>`).join("")
+    const inEs = helpEs() && q.explanationEsHtml, why = (inEs ? q.whyWrongEs : q.whyWrong) || {};
+    const wrong = L => window.SATV_T(inEs ? "es" : "en", /*tr*/"<b>Choice {L}</b> is incorrect.", { L });
+    const explanation = q.html ? (inEs || q.explanationHtml)
+        + Object.entries(why).map(([L, t]) => `<p>${wrong(L)} ${t}</p>`).join("")
         + (q.calculator?.length ? `<div class="calc-box"><b>${tr("Calculator strategy")}</b><ol>${q.calculator.map(s => `<li>${s}</li>`).join("")}</ol></div>` : "")
       : q.section === "math" && ex.imgs?.length ? ex.imgs.map(n => img(test, n)).join("")
       : (ex.paras || []).map(p => `<p>${p}</p>`).join("");
@@ -12085,10 +12115,10 @@ window.SATV_CLUES = {"algebra1-unit2": {"unit": {"key": "algebra1-unit2", "title
     const scaf = set ? `<h3>${ICON.twine}${tr("Anchor clues and hint")}</h3>
       <p class="scaf-used">${opened.length ? tr("You opened {what} on this question.", { what: opened.length > 1 ? `${opened.slice(0, -1).join(", ")} ${tr("and")} ${opened.at(-1)}` : opened[0] })
         : tr("You didn't open the clues, the hint or the simple version on this question.")}${used.back && used.backTo
-        ? " " + tr("You went back to {what}.", { what: used.backTo.map(clueAt).filter(Boolean).map(t => `<b>${esc(t.clue.title)}</b> (${esc(t.set.unit.course)})`).join(", ") }) : ""}</p>
+        ? " " + tr("You went back to {what}.", { what: used.backTo.map(clueAt).filter(Boolean).map(t => `<b>${esc(clueText(t.clue).title)}</b> (${esc(t.set.unit.course)})`).join(", ") }) : ""}</p>
       ${q.clues.map(id => clueCard(set, id, false)).join("")}
-      ${q.plainHtml ? `<div class="scaffold plain-box"><div class="scaf-title">${ICON.twine}${tr("Said simply")}</div>${q.plainHtml}</div>` : ""}
-      <div class="scaffold hint-box"><div class="scaf-title">${ICON.bulb}${tr("Hint")}</div>${q.hintHtml || ""}</div>` : "";
+      ${q.plainHtml ? `<div class="scaffold plain-box"><div class="scaf-title">${ICON.twine}${tr("Said simply")}</div>${helpText(q.plainHtml, q.plainEsHtml)}</div>` : ""}
+      <div class="scaffold hint-box"><div class="scaf-title">${ICON.bulb}${tr("Hint")}</div>${helpText(q.hintHtml, q.hintEsHtml)}</div>` : "";
     const work = (a.scratch || {})[q.id] || "", lines = calcLines(a, q.id);
     const workHtml = work.trim() || lines.length ? `<h3>${ICON.pencil}${tr("Your work")}</h3><div class="review-work">
         ${work.trim() ? `<div class="scratch-math">${scratchMath(work)}</div>` : `<p class="note">${tr("No scratch work on this question.")}</p>`}
@@ -12098,7 +12128,7 @@ window.SATV_CLUES = {"algebra1-unit2": {"unit": {"key": "algebra1-unit2", "title
       <p>${q.lessonLabel ? `<span class="tag">${esc(q.lessonLabel)}</span>` : ""}${q.skill ? `<span class="tag">${esc(q.domain)}</span><span class="tag">${esc(q.skill)}</span>` : ""}<span class="tag">${esc(q.source)}</span></p>
       ${passage ? `<div class="passage" style="font-size:16px">${passage}</div>` : ""}${stem}${choices}
       ${workHtml}
-      <h3>${tr("Explanation")}</h3><div class="explain">${explanation || `<em>${tr("No explanation available.")}</em>`}</div>
+      <h3>${tr("Explanation")}</h3><div class="explain"${inEs ? ' lang="es"' : q.html && explanation ? inEnglish() : ""}>${explanation || `<em>${tr("No explanation available.")}</em>`}</div>
       ${scaf ? `<div class="review-scaf">${scaf}</div>` : ""}`,
       [{ label: tr("Close"), primary: true }]);
     if (set) wireSeeLinks($(".review-scaf", modalRoot), set);
