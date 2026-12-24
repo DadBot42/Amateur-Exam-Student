@@ -12032,8 +12032,6 @@ window.SATV_CLUES = {"algebra1-unit2": {"unit": {"key": "algebra1-unit2", "title
       }
       a.savedAt = Date.now(); a.sentAt = a.savedAt; langDone();
       if (a.handIn) a.handIn = "done";
-      // Grading comes afterward, in a run of its own: the student doesn't wait for it.
-      fetch(CFG.codesUrl, { method: "POST", body: new URLSearchParams({ grade: a.pass }), keepalive: true }).catch(() => {});
       dropPass(a);
       results(a.id);
       modal(`<h2 class="send-ok">${tr("Saved")}</h2><p>${tr("Your teacher has your answers, {name}. You can close this page.", { name: esc(a.student) })}</p>`,
