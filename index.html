@@ -9889,8 +9889,8 @@ window.SATV_CLUES = {"algebra1-unit2": {"unit": {"key": "algebra1-unit2", "title
   store.codeExams = store.codeExams || {};   // fixed unit exams sent by the code lookup, kept so a resumed exam rebuilds
   const save = () => { try { localStorage.setItem(KEY, JSON.stringify(store)); } catch (e) { /* storage unavailable */ } };
   // Check-in (classroom edition, codes with a Roster): the teacher's signed-in deployment sends the student back here
-  // with #ci=1&code=..&hour=..&name=..&v=.. (or &nr=1: school account not on the Roster). Kept for this code only,
-  // for 12 hours, and cleared from the address bar at once. The Sheet re-checks name and version at Turn in.
+  // with #ci=1&code=..&hour=..&name=..&v=..&t=.. (or &nr=1: school account not on the Roster). Kept for this code only,
+  // for 12 hours, and cleared from the address bar at once. The Sheet re-checks name, version and time at Turn in.
   const CHECKIN_HOURS = 12;
   let backFromCheckin = false;   // just back from Check in: the start card is scrolled into view
   (function readCheckin() {
@@ -9901,6 +9901,7 @@ window.SATV_CLUES = {"algebra1-unit2": {"unit": {"key": "algebra1-unit2", "title
     store.checkin = q.get("nr") ? { code, nr: true, at: Date.now() }
       : { code, hour: String(q.get("hour") || "").slice(0, 40), name: String(q.get("name") || "").slice(0, 80),
           v: Math.max(1, Math.floor(Number(q.get("v")) || 1)), at: Date.now(),
+          ...(Number(q.get("t")) > 1 ? { t: Math.min(3, Number(q.get("t"))) } : {}),   // this student's own time: t times the code's minutes
           ...(q.get("pass") ? { pass: String(q.get("pass")).slice(0, 2000) } : {}) };   // lets this page save answers during the test
     if (store.checkin.name) { store.student = store.checkin.name; store.hour = store.checkin.hour; }
     store.lastCode = code; backFromCheckin = true;
@@ -10659,7 +10660,7 @@ window.SATV_CLUES = {"algebra1-unit2": {"unit": {"key": "algebra1-unit2", "title
     box.innerHTML = `<div class="card exam-card">${examHead(test.examType, test.title)}${test.examVersion && test.credit ? `<p class="note exam-credit">${esc(test.credit)}</p>` : ""}${test.pretest ? pretestNote(test) : ""}</div>
       <div class="card row who-card">${cfg.checkin ? checkinFields(code) : whoFields(cfg.roster)}</div>
       <div class="card row code-card" style="justify-content:space-between">
-      <div><span class="note">${tr("{n} questions", { n: test.questions.length })} &middot; ${tr("{n} minutes", { n: test.minutes })} &middot; ${extras.join(" &middot; ")}</span>${seesNote(test)}</div>
+      <div><span class="note">${tr("{n} questions", { n: test.questions.length })} &middot; ${tr("{n} minutes", { n: timed(test.minutes, pre?.t || 1) })} &middot; ${extras.join(" &middot; ")}</span>${seesNote(test)}</div>
       <button class="btn${cfg.checkin && !checkinFor(code) ? "" : " gold"}" id="code-start">${tr("Start")}</button></div>`;
     const who = cfg.checkin ? checkinFor(code) || false : null;
     wireWho(cfg.checkin ? null : cfg.roster, who);
@@ -10923,6 +10924,8 @@ window.SATV_CLUES = {"algebra1-unit2": {"unit": {"key": "algebra1-unit2", "title
 
   const planLabel = p => `${SECTION_NAME[p.section]} Module ${p.module}`;
   const modLabel = (a, p) => a.kind === "bank" ? a.title : planLabel(p);
+  // A student's own minutes. In the classroom edition always whole ones: 45 minutes and time and a half are 68.
+  const timed = (minutes, mult) => CODE_MODE && mult > 1 ? Math.ceil(minutes * mult) : minutes * mult;
   const moduleMinutes = (test, p) => test.minutes || CFG.minutes[p.section];
 
   function start(testId, onlyModule, roster, who) {
@@ -10939,7 +10942,7 @@ window.SATV_CLUES = {"algebra1-unit2": {"unit": {"key": "algebra1-unit2", "title
     }
     if (!store.student.trim()) { notice(tr("Add your name"), tr("Type your name first, so your results are labeled.")); return; }
     loadTest(testId).then(test => {
-      const mult = CODE_MODE ? 1 : store.mult || 1;   // classroom: extra time comes from the code's minutes
+      const mult = CODE_MODE ? who?.t || 1 : store.mult || 1;   // classroom: Check in brings the student's own time
       const plan = test.kind === "bank" ? [{ kind: "module", section: "math", module: 1 }]
         : onlyModule ? [{ kind: "module", ...onlyModule }] : [
         { kind: "module", section: "rw", module: 1 }, { kind: "module", section: "rw", module: 2 },
@@ -10950,7 +10953,7 @@ window.SATV_CLUES = {"algebra1-unit2": {"unit": {"key": "algebra1-unit2", "title
         testId, kind: test.kind || "test", title: test.title, student: store.student.trim(), hour, mult, plan, phase: 0,
         ...(who ? { version: who.v || 1, checkedIn: who.nr ? "not on roster" : "yes" } : {}),
         ...(who?.pass && test.code && CFG.codesUrl ? { pass: who.pass } : {}),
-        timeLeft: plan.map(p => Math.round((p.kind === "break" ? CFG.minutes.break : moduleMinutes(test, p) * mult) * 60)),
+        timeLeft: plan.map(p => Math.round((p.kind === "break" ? CFG.minutes.break : timed(moduleMinutes(test, p), mult)) * 60)),
         qIdx: plan.map(() => 0), onReview: plan.map(() => false), seenDirections: plan.map(() => false),
         answers: {}, marked: {}, elim: {}, ...(ES() ? { spanish: true } : {}), hl: {}, startedAt: Date.now(), finishedAt: null,
         sec: {}, visits: {}, first: {}, last: {}, changes: {},   // what detailOf() turns in (docs/PLAN-more-detail.md)
@@ -11164,7 +11167,7 @@ window.SATV_CLUES = {"algebra1-unit2": {"unit": {"key": "algebra1-unit2", "title
            <p>${tr("<b>Unless a question says otherwise:</b> all variables and expressions represent real numbers; figures are drawn to scale; all figures lie in a plane; and the domain of a function <i>f</i> is the set of all real numbers <i>x</i> for which <i>f</i>(<i>x</i>) is a real number.")}</p>
            <p>${tr("For multiple-choice questions, choose the one best answer. For student-produced response questions, type your answer in the box. Directions for entering answers appear beside those questions.")}</p>`;
       modal(`<h2>${tr("Directions")}</h2>${body}
-        <p style="color:var(--ink-soft);font-size:14px">${a.kind === "bank" ? tr("Time for this practice set: {n} minutes.", { n: Math.round(moduleMinutes(test, p) * a.mult) }) : `Time for this module: ${Math.round(moduleMinutes(test, p) * a.mult)} minutes.`}
+        <p style="color:var(--ink-soft);font-size:14px">${a.kind === "bank" ? tr("Time for this practice set: {n} minutes.", { n: Math.round(timed(moduleMinutes(test, p), a.mult || 1)) }) : `Time for this module: ${Math.round(moduleMinutes(test, p) * a.mult)} minutes.`}
         ${tr("Use <b>Back</b> and <b>Next</b> to move between questions, or open the question list at the bottom of the screen.")}</p>`,
         [{ label: tr("Close"), primary: true }], () => { a.seenDirections[a.phase] = true; persist(); });
     }
@@ -12318,7 +12321,7 @@ window.SATV_CLUES = {"algebra1-unit2": {"unit": {"key": "algebra1-unit2", "title
   // Google sign-in, so the script records their email itself (a cross-site fetch would not).
   function turnInPayload(a, test) {
     const t = tally(a, test), list = t.mods.flatMap(m => m.list);
-    const allowed = Math.round(moduleMinutes(test, a.plan[0]) * (a.mult || 1) * 60);
+    const allowed = Math.round(timed(moduleMinutes(test, a.plan[0]), a.mult || 1) * 60);
     return {
       v: 1, ...(ES() ? { lang: "es" } : {}), attemptId: a.id, student: a.student || "", hour: a.hour || "", version: a.version || null, code: test.code || "", setId: a.testId, title: a.title, kind: a.kind,
       startedAt: new Date(a.startedAt).toISOString(), finishedAt: new Date(a.finishedAt || Date.now()).toISOString(),
