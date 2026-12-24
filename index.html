@@ -9934,7 +9934,8 @@ window.SATV_CLUES = {"algebra1-unit2": {"unit": {"key": "algebra1-unit2", "title
     const list = Array.isArray(data) ? data : (data && data.banks) || [];
     Object.assign(CLUESETS, clueSets || (!Array.isArray(data) && data && data.clueSets) || {});
     for (const b of list) {
-      if (b.bank.exam && EXAMS.some(x => x.code === b.bank.code)) continue;
+      const had = b.bank.exam && EXAMS.find(x => x.code === b.bank.code);
+      if (had) { addHelp(had, b); continue; }
       const code = b.bank.code, short = String(b.bank.lesson || b.bank.title).split(":")[0];
       const qs = b.questions.map(q => ({
         ...q, section: "math", module: 1, html: true, source: `Amateur Exam ${code}`,
@@ -9942,9 +9943,39 @@ window.SATV_CLUES = {"algebra1-unit2": {"unit": {"key": "algebra1-unit2", "title
         choices: q.choices && q.choices.map(c => ({ label: c.label, text: c.html, say: c.say, sayEs: c.sayEs })) }));
       (b.bank.exam ? EXAMS : BANKS).push({ id: "bank-" + code, code, kind: "bank", title: b.bank.title, course: b.bank.course, unit: b.bank.unit || null,
         lesson: b.bank.lesson || b.bank.title, lessonShort: short, intro: b.bank.intro, credit: b.bank.source, questions: qs,
-        minutes: b.bank.minutes || practiceMinutes(qs.length), exam: b.bank.exam || "", version: b.bank.version || 0 });
+        minutes: b.bank.minutes || practiceMinutes(qs.length), exam: b.bank.exam || "", version: b.bank.version || 0, help: Number(b.bank.help) || 0 });
     }
     Object.values(store.codeKeys).forEach(applyKeys);
+  }
+  // A unit exam comes with only the help its code allows (examFor_ in turnin.gs), so the same exam can arrive again with more: the
+  // teacher turned clues on since, or another code of it has them. Each question gets what it lacks; nothing is taken away, and
+  // what a student may open is in the set's id (codeSetId).
+  const HELP_FIELDS = ["clues", "plainHtml", "plainEsHtml", "plainSay", "plainSayEs", "hintHtml", "hintEsHtml", "hintSay", "hintSayEs"];
+  function addHelp(had, b) {
+    let more = false;
+    for (const q of had.questions) {
+      const from = b.questions.find(x => x.id === q.id) || {};
+      q.unit = q.unit || b.bank.unit || null;
+      for (const k of HELP_FIELDS) if (from[k] && !q[k]) { q[k] = had.prepped && /Html$/.test(k) ? mathify(from[k]) : from[k]; more = true; }
+    }
+    had.unit = had.unit || b.bank.unit || null;
+    had.help = Math.max(had.help, Number(b.bank.help) || 0);
+    if (more) for (const id of Object.keys(MIXES)) if (id.includes(had.code)) delete MIXES[id];
+  }
+  // How far help can go on a unit exam: as far as every version on this page has it.
+  const examHelpMost = key => { const vs = EXAMS.filter(b => b.exam === key); return vs.length ? Math.min(...vs.map(b => b.help)) : 0; };
+  // The teacher turned help down or off after this student started: their exam keeps what it started with, also after a reload.
+  function keepHelp(code, fresh) {
+    const old = store.codeExams[code] || [], mine = `|k=${encodeURIComponent(code)}|`;
+    if (!store.attempts.some(a => a.testId.includes(mine) && a.testId.includes("|c=1"))) return fresh;
+    return fresh.map(b => {
+      const was = old.find(x => x.bank.code === b.bank.code);
+      if (!was || !(Number(was.bank.help) > (Number(b.bank.help) || 0))) return b;
+      return { ...b, bank: { ...b.bank, help: was.bank.help, unit: was.bank.unit }, questions: b.questions.map(q => {
+        const from = was.questions.find(x => x.id === q.id) || {};
+        return { ...Object.fromEntries(HELP_FIELDS.filter(k => from[k]).map(k => [k, from[k]])), ...q };
+      }) };
+    });
   }
   // A code with Hide answers off sends its questions' answers and explanations ({ id: { a, x } }); the classroom
   // page's own data has none. They are kept per code (store.codeKeys) so a set resumed later still grades.
@@ -10482,7 +10513,7 @@ window.SATV_CLUES = {"algebra1-unit2": {"unit": {"key": "algebra1-unit2", "title
         hours: sampleRoster().map(r => r.hour),
         codes: list(),
         exams: Object.fromEntries(EXAMS.filter(b => b.version === 1).map(b => [b.exam, { name: b.title.replace(/,\s*Version\s*\d+$/i, ""),
-          versions: EXAMS.filter(x => x.exam === b.exam).length, count: b.questions.length }])),
+          versions: EXAMS.filter(x => x.exam === b.exam).length, count: b.questions.length, help: examHelpMost(b.exam) }])),
         pretests: Object.fromEntries(Object.entries(window.SATV_PRETESTS || {}).map(([k, p]) => [k, { name: p.name, minutes: p.minutes, count: p.ids.length }])),
         questions: questionsOf,
         minutesPerQuestion: CFG.minutesPerPracticeQuestion || 1.6,
@@ -10631,7 +10662,7 @@ window.SATV_CLUES = {"algebra1-unit2": {"unit": {"key": "algebra1-unit2", "title
     }
     const examKey = examOf(cfg.lessons);
     if (examKey && cfg.exam) {   // the lookup sends the exam's versions only while the code is open
-      store.codeExams[code] = cfg.exam; save();
+      store.codeExams[code] = keepHelp(code, cfg.exam); save();
       addBanks(cfg.exam);
       if (cfg.answers && !cfg.hide) applyKeys(cfg.answers);
     }
@@ -10642,7 +10673,10 @@ window.SATV_CLUES = {"algebra1-unit2": {"unit": {"key": "algebra1-unit2", "title
       const pre0 = pretestIds(cfg);
       if (pre0) cfg = { ...cfg, count: 0, same: true, type: "Pretest" };
       codes = pre0 ? lessonsOfIds(pre0) : examKey ? [examVersionCode(examKey, CFG.sampleCodes && store.previewVersion?.[code] || pre?.v || 1)] : expandLessons(cfg.lessons);
-      if (examKey) cfg = { ...cfg, count: 0, same: true, help: 0, clues: false };   // exams: no clues or hints
+      if (examKey) {   // help only as far as the code allows and the exam has it
+        const help = Math.min(helpOf(cfg), examHelpMost(examKey));
+        cfg = { ...cfg, count: 0, same: true, help, clues: help > 0 };
+      }
       id = codeSetId(cfg, codes, pre0);
       test = await loadTest(id);
     } catch (e) {
@@ -11323,7 +11357,7 @@ window.SATV_CLUES = {"algebra1-unit2": {"unit": {"key": "algebra1-unit2", "title
     };
     // A teacher's code can stop the ladder early (test.helpSteps: 1 Clues only, 2 adds Say it simply, 3 all three).
     const STEP_OF = { clues: 1, plain: 2, hint: 3 };
-    const ladderOf = q => ["clues", ...(q.plainHtml ? ["plain"] : []), "hint"].filter(k => STEP_OF[k] <= (test.helpSteps || 3));
+    const ladderOf = q => ["clues", ...(q.plainHtml ? ["plain"] : []), ...(q.hintHtml ? ["hint"] : [])].filter(k => STEP_OF[k] <= (test.helpSteps || 3));
     function scaffoldButtons(q, used) {
       return ladderOf(q).slice(0, (state.ladder || 0) + 1).map((k, n) => { const b = SCAF[k];
         return `<button class="scaf-btn ${used[k] ? "used" : ""} ${n < state.ladder ? "on" : ""}" id="${b.id}"
@@ -12263,7 +12297,7 @@ window.SATV_CLUES = {"algebra1-unit2": {"unit": {"key": "algebra1-unit2", "title
         ? " " + tr("You went back to {what}.", { what: used.backTo.map(clueAt).filter(Boolean).map(t => `<b>${esc(clueText(t.clue).title)}</b> (${esc(t.set.unit.course)})`).join(", ") }) : ""}</p>
       ${q.clues.map(id => clueCard(set, id, false)).join("")}
       ${q.plainHtml ? `<div class="scaffold plain-box"><div class="scaf-title">${ICON.twine}${tr("Said simply")}</div>${helpText(q.plainHtml, q.plainEsHtml)}</div>` : ""}
-      <div class="scaffold hint-box"><div class="scaf-title">${ICON.bulb}${tr("Hint")}</div>${helpText(q.hintHtml, q.hintEsHtml)}</div>` : "";
+      ${q.hintHtml ? `<div class="scaffold hint-box"><div class="scaf-title">${ICON.bulb}${tr("Hint")}</div>${helpText(q.hintHtml, q.hintEsHtml)}</div>` : ""}` : "";
     const work = (a.scratch || {})[q.id] || "", lines = calcLines(a, q.id);
     const workHtml = work.trim() || lines.length ? `<h3>${ICON.pencil}${tr("Your work")}</h3><div class="review-work">
         ${work.trim() ? `<div class="scratch-math">${scratchMath(work)}</div>` : `<p class="note">${tr("No scratch work on this question.")}</p>`}
