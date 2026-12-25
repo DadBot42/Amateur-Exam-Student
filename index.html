@@ -535,13 +535,18 @@ h3 > svg:first-child { width: 20px; height: 20px; stroke: currentColor; fill: no
 /* ---------- read button (docs/PLAN-read-aloud.md) */
 .read-bar { display: flex; flex-wrap: wrap; gap: 8px; margin: -6px 0 14px; }
 .read-bar:not(:has(button:not([hidden]))) { display: none; }
-.read-btn, .read-slow { background: #fff; border: 1px solid var(--line-strong); border-radius: 999px; display: inline-flex; align-items: center; gap: 7px; min-height: 44px; min-width: 44px; padding: 4px 16px 4px 12px; font-family: var(--sans, inherit); font-size: 14px; color: var(--ink); cursor: pointer; }
-.read-slow { padding: 4px 14px; }
-.read-btn[hidden], .read-slow[hidden] { display: none; }
+.read-btn { background: #fff; border: 1px solid var(--line-strong); border-radius: 999px; display: inline-flex; align-items: center; gap: 7px; min-height: 44px; min-width: 44px; padding: 4px 16px 4px 12px; font-family: var(--sans, inherit); font-size: 14px; color: var(--ink); cursor: pointer; }
+.read-speeds { display: inline-flex; border: 1px solid var(--line-strong); border-radius: 999px; background: #fff; overflow: hidden; }
+.read-speeds button { background: none; border: 0; min-height: 44px; min-width: 44px; padding: 4px 13px; font-family: var(--sans, inherit); font-size: 14px; color: var(--ink); cursor: pointer; }
+.read-speeds button + button { border-left: 1px solid var(--line-strong); }
+.read-speeds button.on { background: var(--vault-2); color: #fff; }
+.read-speeds button:focus-visible { outline-offset: -4px; }
+.read-speeds button.on:focus-visible { outline-color: #fff; }
+.read-btn[hidden], .read-speeds[hidden] { display: none; }
 .read-btn svg { width: 20px; height: 20px; stroke: currentColor; fill: none; stroke-width: 1.6; stroke-linecap: round; stroke-linejoin: round; flex: none; }
-.read-btn.on, .read-slow.on { background: var(--vault-2); border-color: var(--vault-2); color: #fff; }
+.read-btn.on { background: var(--vault-2); border-color: var(--vault-2); color: #fff; }
 .scaffold .read-btn { margin: 4px 0 8px; }
-@media (hover: hover) { .read-btn:hover, .read-slow:hover { border-color: var(--vault-2); } }
+@media (hover: hover) { .read-btn:hover { border-color: var(--vault-2); } .read-speeds button:not(.on):hover { background: var(--line); } }
 
 </style>
 <div id="app"></div>
@@ -931,6 +936,9 @@ window.SATV_PUBLISHED = "2026-12-24";</script>
     "Read it to me in Spanish": "Léemelo en español",
     "Stop##reading": "Detener",
     "Slower": "Más lento",
+    "Regular##speed": "Normal",
+    "Faster": "Más rápido",
+    "Reading speed": "Velocidad de lectura",
     "Choice {L}": "Opción {L}"
   };
   window.SATV_T = function (lang, text, vars) {
@@ -9758,6 +9766,8 @@ window.SATV_CLUES = {"algebra1-unit2": {"unit": {"key": "algebra1-unit2", "title
   const SPEECH = CFG.readButton !== false && "speechSynthesis" in window && window.SpeechSynthesisUtterance ? window.speechSynthesis : null;
   let sayOf = null;     // while a test with the button is on screen: key -> { parts: [{ t, lang }], other } or null (no voice for it)
   let reading = null;   // { key, list, i }: what is being read now
+  const SPEEDS = { slow: 0.7, regular: 0.95, fast: 1.25 };
+  const readSpeed = () => Object.keys(SPEEDS).includes(store.readSpeed) ? store.readSpeed : store.readSlow ? "slow" : "regular";   // readSlow: the one switch of before Dec 24, 2026
   const LIKED = { en: ["en-us"], es: ["es-us", "es-mx", "es-419"] };
   function voiceFor(lang) {
     if (!SPEECH) return null;
@@ -9792,8 +9802,11 @@ window.SATV_CLUES = {"algebra1-unit2": {"unit": {"key": "algebra1-unit2", "title
       b.setAttribute("aria-pressed", String(on));
       if (b.lastElementChild.textContent !== label) b.lastElementChild.textContent = label;
     }
-    const slow = $("#read-slow");
-    if (slow) { slow.hidden = !$$("[data-say]").some(b => !b.hidden); slow.classList.toggle("on", Boolean(store.readSlow)); slow.setAttribute("aria-pressed", String(Boolean(store.readSlow))); }
+    const speeds = $("#read-speeds");
+    if (speeds) {
+      speeds.hidden = !$$("[data-say]").some(b => !b.hidden);
+      $$("#read-speeds [data-speed]").forEach(b => { const on = b.dataset.speed === readSpeed(); b.classList.toggle("on", on); b.setAttribute("aria-pressed", String(on)); });
+    }
   }
   function stopReading() {
     if (!reading) return;
@@ -9813,7 +9826,7 @@ window.SATV_CLUES = {"algebra1-unit2": {"unit": {"key": "algebra1-unit2", "title
       if (run.i >= run.list.length || !readAlive(key)) return stopReading();
       const p = run.list[run.i++], u = run.u = new window.SpeechSynthesisUtterance(p.t), v = voiceFor(p.lang);   // run.u: kept, or some browsers drop its end
       if (!v) return run.next();
-      u.voice = v; u.lang = v.lang; u.rate = store.readSlow ? 0.7 : 0.95;
+      u.voice = v; u.lang = v.lang; u.rate = SPEEDS[readSpeed()];
       u.onend = u.onerror = () => { if (run.u === u) run.next(); };
       run.quiet = 0;
       SPEECH.speak(u);
@@ -9829,10 +9842,11 @@ window.SATV_CLUES = {"algebra1-unit2": {"unit": {"key": "algebra1-unit2", "title
   }
   if (SPEECH) {
     document.addEventListener("click", e => {
-      const b = e.target instanceof Element && e.target.closest("[data-say], #read-slow");
+      const b = e.target instanceof Element && e.target.closest("[data-say], [data-speed]");
       if (!b) return;
-      if (b.id === "read-slow") {
-        store.readSlow = !store.readSlow; save();
+      if (b.dataset.speed) {
+        if (b.dataset.speed === readSpeed()) return;
+        store.readSpeed = b.dataset.speed; save();
         if (reading) { const run = reading; run.i = Math.max(0, run.i - 1); run.u = null; SPEECH.cancel(); clearTimeout(run.wait); run.wait = setTimeout(run.next, 120); }
         paintRead();
       } else if (reading && reading.key === b.dataset.say) stopReading();
@@ -11235,7 +11249,7 @@ window.SATV_CLUES = {"algebra1-unit2": {"unit": {"key": "algebra1-unit2", "title
       if (state.scafQ !== q.id) { state.scafQ = q.id; state.ladder = 0; state.extraClues = []; state.trail = null; }
       const used = (a.scaffolds || {})[q.id] || {};
       const hasScaf = !test.noScaffolds && q.clues && q.clues.length && clueSet(q.unit);
-      const readBar = SPEECH && sayOf && q.say ? `<div class="read-bar">${readBtn(`q|${q.id}`, "read-btn")}<button type="button" class="read-slow" id="read-slow" aria-pressed="false" hidden>${tr("Slower")}</button></div>` : "";
+      const readBar = SPEECH && sayOf && q.say ? `<div class="read-bar">${readBtn(`q|${q.id}`, "read-btn")}<div class="read-speeds" id="read-speeds" role="group" aria-label="${tr("Reading speed")}" hidden><button type="button" data-speed="slow">${tr("Slower")}</button><button type="button" data-speed="regular">${tr("Regular##speed")}</button><button type="button" data-speed="fast">${tr("Faster")}</button></div></div>` : "";
       const head = `<div class="qhead"><span class="qnum">${i + 1}</span>
         <button class="mark-btn ${a.marked[q.id] ? "on" : ""}" id="mark-btn">${ICON.flag}${tr("Mark for Review")}</button>
         ${q.problem ? `<span class="qprob">${problemLabel(q)}</span>` : ""}
