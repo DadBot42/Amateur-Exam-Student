@@ -52,6 +52,8 @@ button { font: inherit; color: inherit; cursor: pointer; }
 .exam-card .exam-credit { margin: 8px 0 0; text-align: center; }
 .who-card { margin-bottom: 12px; }
 .home .who-card .note { margin: 0; }
+.go-on { display: flex; flex-wrap: wrap-reverse; gap: 10px; }
+.saved-note { margin: 8px 0 0; font-size: 16px; }
 .checkin-box { flex: 1; min-width: 220px; }
 .cb-note { text-align: center; margin-top: 22px; }
 .settings-btn { margin-left: auto; }
@@ -635,6 +637,19 @@ window.SATV_PUBLISHED = "2026-12-24";</script>
     "Not turned in": "Sin entregar",
     "Review": "Revisar",
     "Resume": "Continuar",
+    "Continued on another computer": "Continuada en otra computadora",
+    "Start a new test": "Empezar una prueba nueva",
+    "Continue your test": "Continuar mi prueba",
+    "You already started this test.": "Ya empezaste esta prueba.",
+    "Your answers are saved. You were on question {n}, with {t} left.": "Tus respuestas están guardadas. Ibas en la pregunta {n} y te quedaba este tiempo: {t}.",
+    "Opening your test…": "Abriendo tu prueba…",
+    "Your clock starts again when it opens.": "El reloj vuelve a correr cuando se abra.",
+    "Your test didn't open": "Tu prueba no se abrió",
+    "Your teacher's Sheet didn't answer. Your answers are safe. Check your internet connection and choose Continue your test again.": "La hoja de tu maestro o maestra no respondió. Tus respuestas están seguras. Revisa tu conexión a internet y elige Continuar mi prueba otra vez.",
+    "This test is already turned in": "Esta prueba ya se entregó",
+    "Your teacher has it. There is nothing more to do here.": "Tu maestro o maestra ya la tiene. Aquí no tienes que hacer nada más.",
+    "Your test is open on another computer": "Tu prueba está abierta en otra computadora",
+    "Go on there. Answers you give here no longer count. To come back to this computer, choose Check in.": "Sigue allá. Las respuestas que des aquí ya no cuentan. Para volver a esta computadora, elige Registrarme.",
     "Delete": "Borrar",
     "Finished tests will appear here.": "Aquí aparecerán las pruebas terminadas.",
     "Your answers and results are saved only in this browser.": "Tus respuestas y resultados se guardan solo en este navegador.",
@@ -913,6 +928,7 @@ window.SATV_PUBLISHED = "2026-12-24";</script>
     "This link has no student page to go back to. Tell your teacher.": "Este enlace no tiene una página de estudiante a la cual volver. Avisa a tu maestro o maestra.",
     "Continue": "Continuar",
     "Checked in": "Registro hecho",
+    "Your saved test comes along: choose Continue to go on with it.": "Tu prueba guardada viene contigo: elige Continuar para seguir con ella.",
     "You're checked in as <b>{name}</b>, hour {hour}, for test code {code}.": "Registro hecho como <b>{name}</b>, hora {hour}, para el código {code}.",
     "Not on the class list": "No estás en la lista de la clase",
     "Your school account ({email}) isn't on your teacher's class list. You can still take the test: type your name on the next page, and tell your teacher.": "Tu cuenta de la escuela ({email}) no está en la lista de la clase. De todos modos puedes tomar la prueba: escribe tu nombre en la página siguiente y avisa a tu maestro o maestra.",
@@ -9906,6 +9922,15 @@ window.SATV_CLUES = {"algebra1-unit2": {"unit": {"key": "algebra1-unit2", "title
   // with #ci=1&code=..&hour=..&name=..&v=..&t=.. (or &nr=1: school account not on the Roster). Kept for this code only,
   // for 12 hours, and cleared from the address bar at once. The Sheet re-checks name, version and time at Turn in.
   const CHECKIN_HOURS = 12;
+  // An unfinished test that Check in sent back (turnin.gs savedTest_): the saved payload, or null when it isn't one for this code.
+  function readSaved(text, code) {
+    try {
+      const d = JSON.parse(new TextDecoder().decode(Uint8Array.from(atob(text.replace(/-/g, "+").replace(/_/g, "/")), c => c.charCodeAt(0))));
+      const k = String(d.setId).startsWith("mix:") && (String(d.setId).match(/\|k=([^|]*)/) || [])[1];
+      return k === code && /^[a-z0-9]{6,40}$/i.test(d.attemptId) && Array.isArray(d.questions) && d.live?.keep ? d : null;
+    } catch (e) { return null; }
+  }
+  const ownSaved = d => d && store.attempts.find(a => a.id === d.attemptId && !a.moved && a.seat && a.seat === d.live.keep.seat) || null;
   let backFromCheckin = false;   // just back from Check in: the start card is scrolled into view
   (function readCheckin() {
     if (!CODE_MODE || !/^#ci=1(&|$)/.test(location.hash)) return;
@@ -9916,7 +9941,11 @@ window.SATV_CLUES = {"algebra1-unit2": {"unit": {"key": "algebra1-unit2", "title
       : { code, hour: String(q.get("hour") || "").slice(0, 40), name: String(q.get("name") || "").slice(0, 80),
           v: Math.max(1, Math.floor(Number(q.get("v")) || 1)), at: Date.now(),
           ...(Number(q.get("t")) > 1 ? { t: Math.min(3, Number(q.get("t"))) } : {}),   // this student's own time: t times the code's minutes
-          ...(q.get("pass") ? { pass: String(q.get("pass")).slice(0, 2000) } : {}) };   // lets this page save answers during the test
+          ...(q.get("pass") ? { pass: String(q.get("pass")).slice(0, 2000) } : {}),   // lets this page save answers during the test
+          ...(q.get("pass") && q.get("go") ? { saved: readSaved(q.get("go"), code), ...(q.get("again") ? { again: true } : {}) } : {}) };
+    // The saved test was last saved by this very page: what is here is newer, so it only gets the new pass.
+    const own = ownSaved(store.checkin.saved);
+    if (own) { own.pass = store.checkin.pass; if (own.finishedAt) delete store.checkin.saved; }
     if (store.checkin.name) { store.student = store.checkin.name; store.hour = store.checkin.hour; }
     store.lastCode = code; backFromCheckin = true;
     save();
@@ -10391,10 +10420,10 @@ window.SATV_CLUES = {"algebra1-unit2": {"unit": {"key": "algebra1-unit2", "title
         <td>${new Date(a.startedAt).toLocaleString(LOC())}</td>
         <td>${esc(a.student || "")}${a.hour ? ` <span class="note">${tr("(hour {h})", { h: esc(a.hour) })}</span>` : ""}</td>
         <td>${esc(a.title)}${a.kind !== "bank" && a.plan.length < 3 ? ` &middot; ${esc(planLabel(a.plan.find(p => p.kind === "module")))}` : ""}</td>
-        <td>${a.finishedAt ? esc(scoreLine(a)) : `<em>${tr("In progress")}</em>`}${canTurnIn(a)
+        <td>${a.moved ? `<em>${tr("Continued on another computer")}</em>` : a.finishedAt ? esc(scoreLine(a)) : `<em>${tr("In progress")}</em>`}${canTurnIn(a)
           ? (a.sentAt ? ` <span class="tag">${tr("Turned in")}</span>` : ` <span class="tag warn">${tr("Not turned in")}</span>`) : ""}</td>
         <td style="text-align:right;white-space:nowrap">
-          ${a.finishedAt ? `<button class="btn small" data-results="${a.id}">${tr("Review")}</button>`
+          ${a.moved ? "" : a.finishedAt ? `<button class="btn small" data-results="${a.id}">${tr("Review")}</button>`
             : `<button class="btn small primary" data-resume="${a.id}">${tr("Resume")}</button>`}
           <button class="btn small" data-del="${a.id}" title="${tr("Delete")}">&times;</button></td></tr>`).join("")}
       </tbody></table></div>
@@ -10708,11 +10737,13 @@ window.SATV_CLUES = {"algebra1-unit2": {"unit": {"key": "algebra1-unit2", "title
     box.innerHTML = `<div class="card exam-card">${examHead(test.examType, test.title)}${test.examVersion && test.credit ? `<p class="note exam-credit">${esc(test.credit)}</p>` : ""}${test.pretest ? pretestNote(test) : ""}</div>
       <div class="card row who-card">${cfg.checkin ? checkinFields(code) : whoFields(cfg.roster)}</div>
       <div class="card row code-card" style="justify-content:space-between">
-      <div><span class="note">${tr("{n} questions", { n: test.questions.length })} &middot; ${tr("{n} minutes", { n: timed(test.minutes, pre?.t || 1) })} &middot; ${extras.join(" &middot; ")}</span>${seesNote(test)}</div>
-      <button class="btn${cfg.checkin && !checkinFor(code) ? "" : " gold"}" id="code-start">${tr("Start")}</button></div>`;
+      <div><span class="note">${tr("{n} questions", { n: test.questions.length })} &middot; ${tr("{n} minutes", { n: timed(test.minutes, pre?.t || 1) })} &middot; ${extras.join(" &middot; ")}</span>${pre?.saved ? savedNote(pre.saved) : seesNote(test)}</div>
+      ${pre?.saved ? `<div class="go-on">${pre.again ? `<button class="btn" id="code-start">${tr("Start a new test")}</button>` : ""}<button class="btn gold" id="code-go-on">${tr("Continue your test")}</button></div>`
+        : `<button class="btn${cfg.checkin && !checkinFor(code) ? "" : " gold"}" id="code-start">${tr("Start")}</button>`}</div>`;
     const who = cfg.checkin ? checkinFor(code) || false : null;
     wireWho(cfg.checkin ? null : cfg.roster, who);
-    $("#code-start").onclick = () => start(id, null, cfg.checkin ? null : cfg.roster, who);
+    if ($("#code-start")) $("#code-start").onclick = () => start(id, null, cfg.checkin ? null : cfg.roster, who);
+    if ($("#code-go-on")) $("#code-go-on").onclick = () => goOn(who);
     // Classroom preview only (no Sheet, no Versions tab): the teacher can look at each version.
     if (examKey && CFG.sampleCodes) {
       const n = EXAMS.filter(b => b.exam === examKey).length;
@@ -11003,7 +11034,7 @@ window.SATV_CLUES = {"algebra1-unit2": {"unit": {"key": "algebra1-unit2", "title
         ...(who?.pass && test.code && CFG.codesUrl ? { pass: who.pass } : {}),
         timeLeft: plan.map(p => Math.round((p.kind === "break" ? CFG.minutes.break : timed(moduleMinutes(test, p), mult)) * 60)),
         qIdx: plan.map(() => 0), onReview: plan.map(() => false), seenDirections: plan.map(() => false),
-        answers: {}, marked: {}, elim: {}, ...(ES() ? { spanish: true } : {}), hl: {}, startedAt: Date.now(), finishedAt: null,
+        answers: {}, marked: {}, elim: {}, ...(ES() ? { spanish: true } : {}), hl: {}, startedAt: Date.now(), finishedAt: null, seat: newSeat(),
         sec: {}, visits: {}, first: {}, last: {}, changes: {},   // what detailOf() turns in (docs/PLAN-more-detail.md)
       };
       if (test.examVersion) a.version = test.examVersion;
@@ -12162,7 +12193,7 @@ window.SATV_CLUES = {"algebra1-unit2": {"unit": {"key": "algebra1-unit2", "title
   }
   async function postSave(a, test, final) {
     a.saveNo = (a.saveNo || 0) + 1; save();
-    const live = { q: (a.qIdx?.[0] || 0) + 1, left: a.timeLeft?.[0] ?? null, sec: a.sec || {} };
+    const live = { q: (a.qIdx?.[0] || 0) + 1, left: a.timeLeft?.[0] ?? null, sec: a.sec || {}, ...(final ? {} : { keep: keepOf(a) }) };
     const body = new URLSearchParams({ save: a.pass, final: final ? "1" : "0", seq: a.saveNo, payload: JSON.stringify({ ...turnInPayload(a, test), live }) });
     const ctl = new AbortController(), stop = setTimeout(() => ctl.abort(), 45000);
     try {
@@ -12180,8 +12211,91 @@ window.SATV_CLUES = {"algebra1-unit2": {"unit": {"key": "algebra1-unit2", "title
       const now = JSON.stringify([turnInPayload(a, test).questions, a.away || null], (k, v) => k === "sec" || k === "visits" ? undefined : v);   // time alone is no reason to save
       if (now === last) return;
       busy = true;
-      postSave(a, test, false).then(r => { busy = false; if (r.ok) last = now; else if (r.stop && !a.finishedAt) dropPass(a); });
+      postSave(a, test, false).then(r => { busy = false; if (r.ok) last = now; else if (r.stop && !a.finishedAt) { if (wentOn(r)) movedAway(a, r); else dropPass(a); } });
     };
+  }
+
+  // ---------- going on with a test on another computer (docs/PLAN-live-saving.md, S2 point 1). Every save also carries what
+  // the turn-in doesn't: keepOf. Check in sends an unfinished test back in its link, attemptFrom builds it here, and the
+  // first save from here makes the Sheet refuse the other computer (movedAway there).
+  const newSeat = () => Math.random().toString(36).slice(2, 10);
+  const CALC_KEEP = 30000;   // characters of calculator work that go along; each question's lines are always in the turn-in
+  function keepOf(a) {
+    a.seat = a.seat || newSeat();   // an attempt from before this
+    const calc = {}, states = a.calcState && typeof a.calcState === "object" && !("expressions" in a.calcState) ? a.calcState : {};
+    let room = CALC_KEEP;
+    for (const [id, st] of Object.entries(states)) {
+      const n = JSON.stringify(st).length;
+      if (n <= room) { calc[id] = st; room -= n; }
+    }
+    return { seat: a.seat, elim: a.elim, first: a.first, last: a.last, changes: a.changes, calc, deadline: a.deadline || 0, spanish: Boolean(a.spanish), elimMode: Boolean(a.elimMode), onReview: Boolean(a.onReview?.[0]) };
+  }
+  // The saved test as an attempt of this page. It came through a link, so only what fits the set's own questions is taken.
+  function attemptFrom(d, test, who) {
+    const num = (v, most) => Math.min(most, Math.max(0, Number(v) || 0)), k = d.live.keep, sent = new Map(d.questions.map(q => [q?.id, q]));
+    const mult = Math.min(3, Math.max(1, Number(d.mult) || 1)), all = timed(test.minutes, mult) * 60;
+    const a = { id: d.attemptId, testId: d.setId, kind: "bank", title: test.title, student: who.name, hour: who.hour, mult,
+      plan: [{ kind: "module", section: "math", module: 1 }], phase: 0, version: test.examVersion || who.v || 1, checkedIn: "yes", pass: who.pass,
+      timeLeft: [d.live.left == null ? all : num(d.live.left, all)], qIdx: [Math.min(test.questions.length, Math.max(1, Math.floor(Number(d.live.q)) || 1)) - 1],
+      onReview: [Boolean(k.onReview)], seenDirections: [true], answers: {}, marked: {}, elim: {}, hl: {}, scratch: {}, scaffolds: {}, calcState: {},
+      sec: {}, visits: {}, first: {}, last: {}, changes: {}, spanish: Boolean(k.spanish), elimMode: Boolean(k.elimMode),
+      startedAt: Date.parse(d.startedAt) || Date.now(), finishedAt: null, saveNo: 0, seat: newSeat(),
+      moves: [...(Array.isArray(d.moves) ? d.moves : []).slice(-19).map(m => num(m, 1e5)), Math.round(num(Date.now() - d.at, 6e9) / 60000)] };
+    if (test.pretest && k.deadline) a.deadline = Math.min(Number(k.deadline) || Infinity, Date.now() + a.timeLeft[0] * 1000);   // a pretest's clock never stopped
+    if (d.away) a.away = { count: num(d.away.count, 1e4), seconds: num(d.away.seconds, 1e6), byQ: {} };
+    const letters = v => typeof v === "string" && /^[A-Z](,[A-Z])*$/.test(v);
+    for (const q of test.questions) {
+      const s = sent.get(q.id);
+      if (!s) continue;
+      const fits = v => typeof v === "string" && v !== "" && (q.type === "mcq" || q.type === "multi" ? letters(v) : v.length <= (q.type === "spr" ? 6 : q.type === "draw" ? window.SATV_DRAW.MAX : SHORT_MAX));
+      const shown = q.bankLetter && Object.keys(q.bankLetter).find(L => q.bankLetter[L] === s.response), v = shown || s.response;
+      if (fits(v)) a.answers[q.id] = v;
+      a.sec[q.id] = num(s.sec, 86400); a.visits[q.id] = num(s.visits, 1e4);
+      if (s.marked) a.marked[q.id] = true;
+      if (typeof s.work === "string" && s.work) a.scratch[q.id] = s.work.slice(0, SCRATCH_MAX);
+      if (s.clues || s.hint || s.plain) a.scaffolds[q.id] = { ...(s.clues ? { clues: true } : {}), ...(s.plain ? { plain: true } : {}), ...(s.hint ? { hint: true } : {}), ...(num(s.back, 3) ? { back: num(s.back, 3) } : {}) };
+      if (a.away && num(s.away, 1e4)) a.away.byQ[q.id] = num(s.away, 1e4);
+      if (Array.isArray(k.elim?.[q.id])) a.elim[q.id] = k.elim[q.id].filter(letters);
+      if (fits(k.first?.[q.id])) a.first[q.id] = k.first[q.id];
+      if (fits(k.last?.[q.id])) a.last[q.id] = k.last[q.id];
+      if (num(k.changes?.[q.id], 1e4)) a.changes[q.id] = num(k.changes[q.id], 1e4);
+      if (Array.isArray(k.calc?.[q.id]?.expressions)) a.calcState[q.id] = JSON.parse(JSON.stringify(k.calc[q.id], (key, v) => typeof v === "string" && key !== "text" && /[<>"&]/.test(v) ? "" : v));
+    }
+    return a;
+  }
+  // What the start card says instead of the usual note.
+  function savedNote(d) {
+    const own = ownSaved(d), n = own ? own.qIdx[0] + 1 : Math.floor(Number(d.live.q)) || 1, left = own ? own.timeLeft[0] : Number(d.live.left) || 0;
+    return `<p class="saved-note"><b>${tr("You already started this test.")}</b> ${tr("Your answers are saved. You were on question {n}, with {t} left.", { n, t: fmtTime(left) })}</p>`;
+  }
+  async function goOn(who) {
+    const d = who.saved, own = ownSaved(d), fail = (title, text) => { modalRoot.innerHTML = ""; notice(title, text); };
+    if (own) { delete who.saved; save(); return resume(own.id); }
+    modal(`<h2>${tr("Opening your test…")}</h2><p>${tr("Your clock starts again when it opens.")}</p>`, []);
+    try {
+      const test = await loadTest(d.setId), a = attemptFrom(d, test, who);
+      let r = {};
+      for (let i = 0; i < 4 && !r.ok && !r.stop; i++) {   // the clock and the test wait until the Sheet knows this computer has it
+        if (i) await new Promise(f => setTimeout(f, 3000));
+        r = await postSave(a, test, false);
+      }
+      if (!r.ok && !r.stop) return fail(tr("Your test didn't open"), tr("Your teacher's Sheet didn't answer. Your answers are safe. Check your internet connection and choose Continue your test again."));
+      delete who.saved;
+      if (wentOn(r)) { delete store.checkin; save(); home(); return movedNote(r); }
+      if (test.pretest && !a.deadline) a.deadline = Date.now() + a.timeLeft[0] * 1000;
+      store.attempts = [...store.attempts.filter(x => x.id !== a.id), a];
+      if (r.stop) dropPass(a);   // saving was switched off meanwhile: Turn in at the end
+      save(); modalRoot.innerHTML = "";
+      runner(a, test);
+    } catch (e) { fail(tr("Something went wrong"), e.message); }
+  }
+  // The Sheet refused a save because the test is open, or already turned in, on another computer.
+  const wentOn = r => r.stop === "moved" || r.stop === "done";
+  const movedNote = r => r.stop === "done" ? notice(tr("This test is already turned in"), tr("Your teacher has it. There is nothing more to do here."))
+    : notice(tr("Your test is open on another computer"), tr("Go on there. Answers you give here no longer count. To come back to this computer, choose Check in."));
+  function movedAway(a, r) {
+    a.moved = true; dropPass(a); delete store.checkin; save();   // Check in again before anything here: no second, empty test by Start
+    stopRunner(); modalRoot.innerHTML = ""; home(); movedNote(r);
   }
   // The end of the test: this screen stays until the Sheet says the answers are saved, trying again by itself. "Saved" is
   // shown only after the Sheet's own answer. After two minutes it also offers the Turn in tab. A pass the Sheet no longer
@@ -12218,6 +12332,7 @@ window.SATV_CLUES = {"algebra1-unit2": {"unit": {"key": "algebra1-unit2", "title
       if (sending !== a.id || (!r.ok && !r.stop)) return;
       end();
       if (r.stop) {
+        if (wentOn(r)) return movedAway(a, r);
         modalRoot.innerHTML = ""; dropPass(a);
         return results(a.id);   // Turn in, as without saving
       }
@@ -12256,7 +12371,7 @@ window.SATV_CLUES = {"algebra1-unit2": {"unit": {"key": "algebra1-unit2", "title
   // Opening the page: a pretest whose time ran out while it was closed is finished and handed in now.
   function openDue() {
     if (!CODE_MODE) return;
-    const late = store.attempts.find(x => x.deadline && !x.finishedAt && Date.now() >= x.deadline);
+    const late = store.attempts.find(x => x.deadline && !x.finishedAt && !x.moved && Date.now() >= x.deadline);
     if (late) return resume(late.id);
     const due = store.attempts.find(x => x.handIn === "due" && !x.sentAt && canTurnIn(x));
     if (due) { timeUpFor = due.id; return results(due.id); }
@@ -12265,7 +12380,7 @@ window.SATV_CLUES = {"algebra1-unit2": {"unit": {"key": "algebra1-unit2", "title
     askHandedIn();
   }
   // The start screen left open (a pretest reopened but not resumed): the same check while it waits.
-  setInterval(() => { if (CODE_MODE && !$(".runner") && store.attempts.some(x => x.deadline && !x.finishedAt && Date.now() >= x.deadline)) openDue(); }, 5000);
+  setInterval(() => { if (CODE_MODE && !$(".runner") && store.attempts.some(x => x.deadline && !x.finishedAt && !x.moved && Date.now() >= x.deadline)) openDue(); }, 5000);
 
   // A choice with its Spanish (es) under it. One that is only a picture isn't drawn twice: the Spanish picture takes its place.
   function choiceEs(html, es, text) {
@@ -12376,7 +12491,7 @@ window.SATV_CLUES = {"algebra1-unit2": {"unit": {"key": "algebra1-unit2", "title
       mult: a.mult || 1, secondsAllowed: a.kind === "bank" ? allowed : null,
       secondsUsed: a.kind === "bank" ? Math.max(0, allowed - (a.timeLeft?.[0] ?? 0)) : null,
       right: test.sheetGraded ? null : G.total(list, a.answers), total: list.length,
-      away: a.away ? { count: a.away.count, seconds: a.away.seconds } : null,
+      away: a.away ? { count: a.away.count, seconds: a.away.seconds } : null, ...(a.moves ? { moves: a.moves } : {}),
       ended: a.finishedAt ? a.ended || "" : "",
       clues: list.filter(q => a.scaffolds?.[q.id]?.clues).length, hints: list.filter(q => a.scaffolds?.[q.id]?.hint).length,
       plains: list.filter(q => a.scaffolds?.[q.id]?.plain).length,
@@ -12399,7 +12514,7 @@ window.SATV_CLUES = {"algebra1-unit2": {"unit": {"key": "algebra1-unit2", "title
     toast(tr("A new tab opened to turn in your results. Check that it says “Turned in.”"));
     if (after) after();
   }
-  const canTurnIn = a => Boolean(CFG.resultsUrl && a.finishedAt);
+  const canTurnIn = a => Boolean(CFG.resultsUrl && a.finishedAt && !a.moved);
 
   // ------------------------------------------------------------ start
   // Tablets: size the test screen to the part not covered by the pop-up keyboard,
