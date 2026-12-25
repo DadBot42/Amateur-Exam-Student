@@ -10368,6 +10368,7 @@ window.SATV_CLUES = {"algebra1-unit2": {"unit": {"key": "algebra1-unit2", "title
       <h3 class="settings-head">${tr("About")}</h3>
       <div class="about-box">
         <strong class="about-name">Amateur Exam</strong>
+        <p lang="en">An Amateur Academy app from Amateur Applications</p>
         <p>${tr("Published:")} ${esc(pub.label)}</p>
         <p>&copy; ${pub.year} DadBot42</p>
         <p class="note">${tr("Not affiliated with or endorsed by College Board. SAT and PSAT/NMSQT are registered trademarks of College Board.")}</p>
@@ -10489,7 +10490,7 @@ window.SATV_CLUES = {"algebra1-unit2": {"unit": {"key": "algebra1-unit2", "title
       </form>
       <div id="code-card" aria-live="polite"></div>
       ${samples && window.SATV_PANEL ? `<details class="card teacher-card" id="teacher-card"${store.panelOpen ? " open" : ""}>
-        <summary><b>Teacher: your tests</b> <span class="note">Make a test, change one, see its questions, then try it here.</span></summary>
+        <summary><b>Teacher: your tests</b> <span class="note">${window.TEST_BUILDER === false ? "See a test's questions and settings, then try it here." : "Make a test, change one, see its questions, then try it here."}</span></summary>
         <div id="teacher-panel"></div></details>` : ""}`;
   }
   function wireCodeSection() {
@@ -10565,7 +10566,8 @@ window.SATV_CLUES = {"algebra1-unit2": {"unit": {"key": "algebra1-unit2", "title
         questions: questionsOf,
         minutesPerQuestion: CFG.minutesPerPracticeQuestion || 1.6,
         copyRow: true,
-        note: `Tests you save here stay in this browser and open with their code on this page. To use one with students,
+        builder: window.TEST_BUILDER !== false,
+        note: window.TEST_BUILDER === false ? "What you change here stays in this browser. This preview always shows scores right away, since it has no Sheet to grade with." : `Tests you save here stay in this browser and open with their code on this page. To use one with students,
           press <b>Copy row for your Sheet</b> and paste it into your Sheet's Codes tab, or build it in the Sheet's own panel
           (Amateur Exam &gt; Tests). This preview always shows scores right away, since it has no Sheet to grade with.`,
         save(row, code) {
