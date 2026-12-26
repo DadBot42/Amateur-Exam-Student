@@ -19,6 +19,7 @@
   --select-bg: #eaf0ff;
   --mark: #c0392b;         /* marked for review */
   --hl: #ffe57a;           /* highlight */
+  --read-bg: #fff3c4;      /* the part being read aloud */
   --good: #1e7d4f;
   --bad: #b23a2e;
   --radius: 10px;
@@ -559,6 +560,11 @@ h3 > svg:first-child { width: 20px; height: 20px; stroke: currentColor; fill: no
 .read-btn svg { width: 20px; height: 20px; stroke: currentColor; fill: none; stroke-width: 1.6; stroke-linecap: round; stroke-linejoin: round; flex: none; }
 .read-btn.on { background: var(--vault-2); border-color: var(--vault-2); color: #fff; }
 .scaffold .read-btn { margin: 4px 0 8px; }
+/* the part being read: soft yellow with a gold bar at its left; a chosen answer keeps its blue frame */
+.being-read, .choice.selected .choice-main.being-read { background-color: var(--read-bg); }
+.being-read { box-shadow: 0 0 0 5px var(--read-bg), -5px 0 0 5px var(--gold); border-radius: 2px; scroll-margin: 14px; }
+.choice-main.being-read, .clue-card.being-read, .scaffold.being-read { border-radius: var(--radius); box-shadow: -5px 0 0 0 var(--gold); }
+@media (forced-colors: active) { .being-read { outline: 3px solid Highlight; } }
 @media (hover: hover) { .read-btn:hover { border-color: var(--vault-2); } .read-speeds button:not(.on):hover { background: var(--line); } }
 
 </style>
@@ -606,7 +612,7 @@ window.SATV_CONFIG = {
 
 Object.assign(window.SATV_CONFIG, { noDownloads: true, edition: "class", resultsUrl: "https://script.google.com/a/macros/eps.k12.mi.us/s/AKfycbz8an-okrkFt4M8MdG4JWdjs-pgCNt5I4bTZ_VmHJUuoLub9-ThsmSZ2b87_pdYshqaOA/exec", codesUrl: "https://script.google.com/macros/s/AKfycbz_EeGkIFkYWm7c_qtS3KKAMd8FP211Z5GFe7wAhfCRFXQzG8Z-p4jq0sV1pp8ni2eR4A/exec", spanish: true, readButton: true });
 window.SATV_MANIFEST = [];
-window.SATV_PUBLISHED = "2026-12-25";</script>
+window.SATV_PUBLISHED = "2026-12-26";</script>
 <script>// Spanish for the student pages (docs/PLAN-spanish.md): English text to Spanish. Used by app.js (tr) and, inside key.gs, by
 // the code lookup, Check in and Turn in of classroom/turnin.gs. {n} and the like are blanks. A ##word after an English text
 // tells apart two uses of the same English word; it is never shown. tools/build_web.py fails when a text has no Spanish here.
@@ -5764,7 +5770,7 @@ function wrapB(b) {
   const BIG = 1.4;          // how much the large display size scales the graph's lines, points and numbers
   const GRAPHABLE = new Set(["y", "x", "implicit", "ineq", "point", "points", "param", "polar"]);
   // the copyright notice's date: tools/build.py writes the day it builds (a publish builds first)
-  const PUBLISHED = "Dec 25, 2026";
+  const PUBLISHED = "Dec 26, 2026";
   const SLIDER_RE = /^\s*([A-Za-z](?:_(?:[A-Za-z0-9]+|\{[A-Za-z0-9]+\}))?)\s*=\s*(-?(?:\d+\.?\d*|\.\d+)(?:e-?\d+)?)\s*$/;
   // slider animation, as in Desmos: four modes and a speed ladder (1x sweeps the slider's range in ANIM_SWEEP seconds)
   const ANIM_MODES = [["loop", "Loop forwards and backwards"], ["repeat", "Repeat in one direction"], ["once", "Play once"], ["forever", "Play indefinitely"]];
@@ -9849,6 +9855,50 @@ window.SATV_CLUES = {"algebra1-unit2": {"unit": {"key": "algebra1-unit2", "title
   }
   const readBtn = (key, id) => SPEECH && sayOf ? `<button type="button" class="read-btn" ${id ? `id="${id}"` : ""} data-say="${esc(key)}" aria-pressed="false" hidden>${ICON.speak}<span></span></button>` : "";
   const readAlive = key => { const b = $$("[data-say]").find(x => x.dataset.say === key); return Boolean(b && b.isConnected && b.offsetParent && !$("#modal-root").innerHTML && !document.hidden); };
+  // The part being read has a soft background (docs/FEATURES.md, Read button). at: where it stands in the question: { text: n } the text
+  // after its n-th graph, { graph: n }, { note } "Select all that apply", { choice: letter }; es: the Spanish one. No at: a whole help box or card.
+  function partsOf(key, at) {
+    const b = $$("[data-say]").find(x => x.dataset.say === key), root = b && b.closest(".stage");
+    if (!b || !at) return b ? [b.closest(".clue-card, .scaffold")] : [];
+    if (!root) return [];
+    if (at.note) return [$(".multi-note", root)];
+    if (at.choice) {
+      const c = $$(".choice", root).find(x => x.dataset.label === at.choice);
+      return c ? [(at.es && $(".choice-es", c)) || $(".choice-main", c)] : [];
+    }
+    const stem = $(at.es ? ".stem-es" : ".bank-stem:not(.stem-es)", root);
+    if (!stem) return [];
+    const graphs = [...$$("svg[aria-label]", stem).filter(s => !s.closest("mjx-container")), ...$$(".draw-surface svg[aria-label]", root).slice(0, 1)];
+    if (at.graph !== undefined) return [graphs[at.graph]];
+    const texts = [];
+    let n = 0, mixed = false;   // mixed: loose words right beside a graph; then the whole question text is lit
+    (function walk(el) {
+      for (const c of el.childNodes) {
+        if (c.nodeType === 3) mixed = mixed || Boolean(c.data.trim());
+        else if (c.nodeType !== 1 || c.classList.contains("graph-words")) continue;
+        else if (graphs.includes(c)) n++;
+        else if (graphs.some(s => c.contains(s))) walk(c);
+        else if (n === at.text && c.textContent.trim()) texts.push(c);
+      }
+    })(stem);
+    return mixed || !texts.length ? [stem] : texts;
+  }
+  function lightPart(follow) {
+    const now = reading && reading.now ? partsOf(reading.key, reading.now.at).filter(Boolean) : [];
+    $$(".being-read").forEach(el => { if (!now.includes(el)) el.classList.remove("being-read"); });
+    now.forEach(el => el.classList.add("being-read"));
+    if (follow && now[0] && reading.now.at) bringIn(now[0]);
+  }
+  // Scrolls only to a part that is mostly off the screen, and never while the student is in a typing box or the calculator.
+  function bringIn(el) {
+    if (document.activeElement?.closest("input, textarea, [contenteditable], .graphite")) return;
+    let top = 0, bottom = window.innerHeight;
+    for (let p = el.parentElement; p; p = p.parentElement) if (getComputedStyle(p).overflowY !== "visible") {
+      const r = p.getBoundingClientRect(); top = Math.max(top, r.top); bottom = Math.min(bottom, r.bottom);
+    }
+    const r = el.getBoundingClientRect();
+    if (Math.min(r.bottom, bottom) - Math.max(r.top, top) < Math.min(r.height, bottom - top) / 2) el.scrollIntoView({ block: "nearest", behavior: "smooth" });
+  }
   function paintRead() {
     for (const b of $$("[data-say]")) {
       const w = sayOf && sayOf(b.dataset.say), on = Boolean(reading && reading.key === b.dataset.say);
@@ -9863,6 +9913,7 @@ window.SATV_CLUES = {"algebra1-unit2": {"unit": {"key": "algebra1-unit2", "title
       speeds.hidden = !$$("[data-say]").some(b => !b.hidden);
       $$("#read-speeds [data-speed]").forEach(b => { const on = b.dataset.speed === readSpeed(); b.classList.toggle("on", on); b.setAttribute("aria-pressed", String(on)); });
     }
+    lightPart();
   }
   function stopReading() {
     if (!reading) return;
@@ -9876,7 +9927,7 @@ window.SATV_CLUES = {"algebra1-unit2": {"unit": {"key": "algebra1-unit2", "title
     stopReading();
     const w = sayOf && sayOf(key);
     if (!w) return;
-    const run = reading = { key, i: 0, list: w.parts.flatMap(p => pieces(p.t).map(t => ({ t, lang: p.lang }))), quiet: 0 };
+    const run = reading = { key, i: 0, list: w.parts.flatMap(p => pieces(p.t).map(t => ({ t, lang: p.lang, at: p.at }))), quiet: 0 };
     run.next = () => {
       if (reading !== run) return;
       if (run.i >= run.list.length || !readAlive(key)) return stopReading();
@@ -9885,6 +9936,8 @@ window.SATV_CLUES = {"algebra1-unit2": {"unit": {"key": "algebra1-unit2", "title
       u.voice = v; u.lang = v.lang; u.rate = SPEEDS[readSpeed()];
       u.onend = u.onerror = () => { if (run.u === u) run.next(); };
       run.quiet = 0;
+      const moved = !run.now || run.now.at !== p.at;
+      run.now = p; lightPart(moved);
       SPEECH.speak(u);
     };
     run.watch = setInterval(() => {   // the question is gone or covered; or the voice went silent without saying so
@@ -10178,6 +10231,7 @@ window.SATV_CLUES = {"algebra1-unit2": {"unit": {"key": "algebra1-unit2", "title
       $$(".trail-stop", host).forEach(b => b.onclick = () => go(b.dataset.stop));
       $$(".see-link", host).forEach(b => b.onclick = () => go(here.unit + ":" + b.dataset.see));
       $$(".back-link", host).forEach(b => b.onclick = () => go(b.dataset.back));
+      paintRead();   // the new card's read button
     };
     host.className = "trail-box";
     draw();
@@ -11155,10 +11209,16 @@ window.SATV_CLUES = {"algebra1-unit2": {"unit": {"key": "algebra1-unit2", "title
       const lang = a.spanish && q.stemEsHtml && voiceFor("es") ? "es" : "en", say = (text, vars) => window.SATV_T(lang, text, vars);
       // a picture with Spanish words on it stands in the English text of a Spanish page (stemPics)
       const stem = lang === "es" ? q.sayEs : ES() && q.figureSayEs && Array.isArray(q.say) ? q.say.map(p => typeof p === "string" ? p : { ...p, e: q.figureSayEs[0].e }) : q.say;
-      return answerIn(lang, [...spoken(stem, lang), ...(q.type === "multi" ? [{ t: say(/*tr*/"Select all that apply."), lang }] : []),
+      const es = lang === "es";
+      let graphs = 0;
+      const stemParts = (typeof stem === "string" ? [stem] : stem || []).flatMap(p => {
+        const at = typeof p === "string" ? { text: graphs, es } : { graph: graphs++, es };
+        return spoken([p], lang).map(x => ({ ...x, at }));
+      });
+      return answerIn(lang, [...stemParts, ...(q.type === "multi" ? [{ t: say(/*tr*/"Select all that apply."), lang, at: { note: true } }] : []),
         ...(q.choices || []).flatMap(c => {
-          const p = spoken((lang === "es" && c.sayEs) || c.say, lang === "es" && !c.sayEs ? "en" : lang);
-          return p.length ? [{ t: `${say(/*tr*/"Choice {L}", { L: c.label })}: ${p[0].lang === lang ? p[0].t : ""}`, lang }, ...(p[0].lang === lang ? p.slice(1) : p)] : [];
+          const p = spoken((lang === "es" && c.sayEs) || c.say, lang === "es" && !c.sayEs ? "en" : lang), at = { choice: c.label, es };
+          return p.length ? [{ t: `${say(/*tr*/"Choice {L}", { L: c.label })}: ${p[0].lang === lang ? p[0].t : ""}`, lang }, ...(p[0].lang === lang ? p.slice(1) : p)].map(x => ({ ...x, at })) : [];
         })]);
     };
     if (test.read && a.kind === "bank") sayOf = mySay;
