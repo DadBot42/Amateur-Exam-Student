@@ -10039,6 +10039,7 @@ window.SATV_CLUES = {"algebra1-unit2": {"unit": {"key": "algebra1-unit2", "title
           v: Math.max(1, Math.floor(Number(q.get("v")) || 1)), at: Date.now(),
           ...(Number(q.get("t")) > 1 ? { t: Math.min(3, Number(q.get("t"))) } : {}),   // this student's own time: t times the code's minutes
           ...(q.get("pass") ? { pass: String(q.get("pass")).slice(0, 2000) } : {}),   // lets this page save answers during the test
+          ...(q.get("pass") && q.get("f") ? { flags: true } : {}),   // a test started after this Check in also sends what the Live tab's flags need
           ...(q.get("pass") && q.get("go") ? { saved: readSaved(q.get("go"), code), ...(q.get("again") ? { again: true } : {}) } : {}) };
     // The saved test was last saved by this very page: what is here is newer, so it only gets the new pass.
     const own = ownSaved(store.checkin.saved);
@@ -11132,7 +11133,7 @@ window.SATV_CLUES = {"algebra1-unit2": {"unit": {"key": "algebra1-unit2", "title
         id: Date.now().toString(36) + Math.random().toString(36).slice(2, 6),
         testId, kind: test.kind || "test", title: test.title, student: store.student.trim(), hour, mult, plan, phase: 0,
         ...(who ? { version: who.v || 1, checkedIn: who.nr ? "not on roster" : "yes" } : {}),
-        ...(who?.pass && test.code && CFG.codesUrl ? { pass: who.pass } : {}),
+        ...(who?.pass && test.code && CFG.codesUrl ? { pass: who.pass, ...(who.flags ? { flags: true } : {}) } : {}),
         timeLeft: plan.map(p => Math.round((p.kind === "break" ? CFG.minutes.break : timed(moduleMinutes(test, p), mult)) * 60)),
         qIdx: plan.map(() => 0), onReview: plan.map(() => false), seenDirections: plan.map(() => false),
         answers: {}, marked: {}, elim: {}, ...(ES() ? { spanish: true } : {}), hl: {}, startedAt: Date.now(), finishedAt: null, seat: newSeat(),
@@ -11190,7 +11191,8 @@ window.SATV_CLUES = {"algebra1-unit2": {"unit": {"key": "algebra1-unit2", "title
     const phase = () => a.plan[a.phase];
     const qs = () => moduleQuestions(test, phase().section, phase().module);
     const persist = () => save();
-    const saveNow = autoSave(a, test);
+    const saveNow = autoSave(a, test), flagNow = flagBeats(a, test);
+    cleanup.push(() => { outSince = null; });
     // What a read button says: the question as it stands on screen (its Spanish when that is shown), a help line, a clue card.
     // other: the language, when it isn't the page's. Null hides the button: no voice for that language (English never reads Spanish).
     const answerIn = (lang, parts) => voiceFor(lang) ? { parts, other: lang === (ES() ? "es" : "en") ? "" : lang } : null;
@@ -11290,7 +11292,7 @@ window.SATV_CLUES = {"algebra1-unit2": {"unit": {"key": "algebra1-unit2", "title
         if (id) { a.sec = a.sec || {}; a.sec[id] = (a.sec[id] || 0) + 1; }
       }
       if (a.timeLeft[a.phase] % 5 === 0) persist();
-      saveNow();
+      saveNow(); flagNow();
       if (phase().kind === "break") { const b = $("#break-clock"); if (b) b.textContent = fmtTime(a.timeLeft[a.phase]); }
       else paintClock();
       if (a.timeLeft[a.phase] <= 0) {
@@ -11320,8 +11322,8 @@ window.SATV_CLUES = {"algebra1-unit2": {"unit": {"key": "algebra1-unit2", "title
           [{ label: tr("Back to the test"), primary: true }]);
       };
       if (a.lastSeen && Date.now() - a.lastSeen > 20000) record(a.lastSeen, tr("You closed the test and opened it again."));
-      const leave = () => { if (since === null) since = Date.now(); };
-      const back = () => { if (since === null) return; const from = since; since = null; record(from, tr("You switched to another tab or window.")); };
+      const leave = () => { if (since !== null) return; since = outSince = Date.now(); flagNow(2); };
+      const back = () => { if (since === null) return; const from = since; since = outSince = null; record(from, tr("You switched to another tab or window.")); flagNow(4); };
       const onVis = () => (document.hidden ? leave() : back());
       document.addEventListener("visibilitychange", onVis);
       window.addEventListener("blur", leave);
@@ -12310,12 +12312,13 @@ window.SATV_CLUES = {"algebra1-unit2": {"unit": {"key": "algebra1-unit2", "title
   }
   async function postSave(a, test, final) {
     a.saveNo = (a.saveNo || 0) + 1; save();
-    const live = { q: (a.qIdx?.[0] || 0) + 1, left: a.timeLeft?.[0] ?? null, sec: a.sec || {}, ...(final ? {} : { keep: keepOf(a) }) };
+    const live = { q: (a.qIdx?.[0] || 0) + 1, left: a.timeLeft?.[0] ?? null, sec: a.sec || {}, ...(final ? {} : { keep: keepOf(a), ...(a.flags ? { b: beatOf(a, test) } : {}) }) };
     const body = new URLSearchParams({ save: a.pass, final: final ? "1" : "0", seq: a.saveNo, payload: JSON.stringify({ ...turnInPayload(a, test), live }) });
     const ctl = new AbortController(), stop = setTimeout(() => ctl.abort(), 45000);
     try {
-      const r = await fetch(CFG.codesUrl, { method: "POST", body, signal: ctl.signal });
-      return (await r.json()) || { ok: false };
+      const r = (await (await fetch(CFG.codesUrl, { method: "POST", body, signal: ctl.signal })).json()) || { ok: false };
+      if (r.flags === "off" && a.flags) { a.flags = false; save(); }
+      return r;
     } catch (e) { return { ok: false }; }   // offline, a busy Sheet or a reply that isn't JSON: not saved
     finally { clearTimeout(stop); }
   }
@@ -12332,6 +12335,41 @@ window.SATV_CLUES = {"algebra1-unit2": {"unit": {"key": "algebra1-unit2", "title
     };
   }
 
+  // ---------- flags in the teacher's Live tab (docs/PLAN-live-saving.md, S2 point 3; switched off unless the Settings tab says On).
+  // a.flags is set when the test starts, from Check in, and stays with the attempt; only the Sheet's answer takes it away. Then the
+  // page says every BEAT_EVERY seconds or so, unless a save just did, and at once when the student leaves, comes back, or passes
+  // five minutes on a question: which question, for how long in all, how many answered, time left, out of the test or not. No answers.
+  const BEAT_EVERY = 45, STUCK = 300;   // seconds; STUCK is also in live.js
+  let outSince = null, beatDue = 0, beatLast = 0, beatStuck = "";
+  const onScreen = (a, test) => a.onReview?.[0] ? null : moduleQuestions(test, "math", 1)[a.qIdx?.[0] || 0] || null;
+  const stuckOn = (a, test) => { const q = onScreen(a, test); return q && (a.sec?.[q.id] || 0) > STUCK ? q.id : ""; };
+  function beatOf(a, test) {
+    const q = onScreen(a, test);
+    a.beatNo = Math.max((a.beatNo || 0) + 1, Date.now()); save();   // goes up also after a reload, or when the clock was set back
+    beatLast = Date.now(); beatDue = beatLast + (BEAT_EVERY - 5 + Math.random() * 10) * 1000; beatStuck = stuckOn(a, test);
+    return { n: a.beatNo, q: q ? a.qIdx[0] + 1 : 0, sec: q ? a.sec?.[q.id] || 0 : 0, a: turnInPayload(a, test).questions.filter(x => x.response !== "").length,
+      left: a.timeLeft?.[0] ?? null, out: outSince ? Math.max(1, Math.round((Date.now() - outSince) / 1000)) : 0, w: a.away?.count || 0, t: a.away?.seconds || 0 };
+  }
+  // Called every second while the test is open; with a number when the student left or came back: say so now, unless the last one
+  // went out less than that many seconds ago (then as soon as they have passed).
+  function flagBeats(a, test) {
+    let busy = false;
+    beatDue = Date.now() + (a.beatNo ? 2 + Math.random() * 3 : BEAT_EVERY) * 1000; beatStuck = "";   // opened again: the last word may have been "left"
+    return gap => {
+      if (!a.flags || !a.pass || a.finishedAt) return;
+      if (gap === undefined && stuckOn(a, test) !== beatStuck) gap = 4;
+      if (gap !== undefined) beatDue = Math.min(beatDue, beatLast + gap * 1000);
+      if (Date.now() < beatDue || (busy && !gap)) return;
+      busy = true;
+      const body = new URLSearchParams({ beat: a.pass, b: JSON.stringify({ id: a.id, ...beatOf(a, test) }) }), ctl = new AbortController(), stop = setTimeout(() => ctl.abort(), 30000);
+      fetch(CFG.codesUrl, { method: "POST", body, keepalive: true, signal: ctl.signal }).then(r => r.json()).catch(() => null).then(r => {   // keepalive: it goes out also when the page is being closed
+        clearTimeout(stop); busy = false;
+        if (r?.stop) { a.flags = false; save(); }
+        else if (!r?.ok) beatDue = Math.min(beatDue, Date.now() + (20 + Math.random() * 10) * 1000);
+      });
+    };
+  }
+
   // ---------- going on with a test on another computer (docs/PLAN-live-saving.md, S2 point 1). Every save also carries what
   // the turn-in doesn't: keepOf. Check in sends an unfinished test back in its link, attemptFrom builds it here, and the
   // first save from here makes the Sheet refuse the other computer (movedAway there).
@@ -12345,7 +12383,7 @@ window.SATV_CLUES = {"algebra1-unit2": {"unit": {"key": "algebra1-unit2", "title
       const n = JSON.stringify(st).length;
       if (n <= room) { calc[id] = st; room -= n; }
     }
-    return { seat: a.seat, elim: a.elim, first: a.first, last: a.last, changes: a.changes, calc, deadline: a.deadline || 0, spanish: Boolean(a.spanish), elimMode: Boolean(a.elimMode), onReview: Boolean(a.onReview?.[0]) };
+    return { seat: a.seat, elim: a.elim, first: a.first, last: a.last, changes: a.changes, calc, deadline: a.deadline || 0, spanish: Boolean(a.spanish), elimMode: Boolean(a.elimMode), onReview: Boolean(a.onReview?.[0]), ...(a.flags ? { flags: true } : {}) };
   }
   // The saved test as an attempt of this page. It came through a link, so only what fits the set's own questions is taken.
   function attemptFrom(d, test, who) {
@@ -12359,6 +12397,7 @@ window.SATV_CLUES = {"algebra1-unit2": {"unit": {"key": "algebra1-unit2", "title
       startedAt: Date.parse(d.startedAt) || Date.now(), finishedAt: null, saveNo: 0, seat: newSeat(),
       moves: [...(Array.isArray(d.moves) ? d.moves : []).slice(-19).map(m => num(m, 1e5)), Math.round(num(Date.now() - d.at, 6e9) / 60000)] };
     if (test.pretest && k.deadline) a.deadline = Math.min(Number(k.deadline) || Infinity, Date.now() + a.timeLeft[0] * 1000);   // a pretest's clock never stopped
+    if (k.flags === true) a.flags = true;   // as the test was started, whatever the switch says now
     if (d.away) a.away = { count: num(d.away.count, 1e4), seconds: num(d.away.seconds, 1e6), byQ: {} };
     const letters = v => typeof v === "string" && /^[A-Z](,[A-Z])*$/.test(v);
     for (const q of test.questions) {
